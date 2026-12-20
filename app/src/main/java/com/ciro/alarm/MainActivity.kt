@@ -964,7 +964,7 @@ class MainActivity : AppCompatActivity() {
                 setRepeat(RepeatUnit.NONE, emptyList(), "pengulangan dimatikan")
             })
             content.addView(optionRow(
-                "Harian", "tiap hari",
+                "Harian", "setiap hari",
                 task.repeatUnit == RepeatUnit.DAY && task.repeatDays.isEmpty() && !isCustom
             ) { setRepeat(RepeatUnit.DAY, emptyList(), "berulang harian") })
             content.addView(optionRow(
@@ -972,15 +972,15 @@ class MainActivity : AppCompatActivity() {
                 task.repeatUnit == RepeatUnit.DAY && task.repeatDays.containsAll(workdays) && !isCustom
             ) { setRepeat(RepeatUnit.DAY, workdays, "berulang Sen–Jum") })
             content.addView(optionRow(
-                "Mingguan", "tiap minggu di hari yang sama",
+                "Mingguan", "setiap minggu di hari yang sama",
                 task.repeatUnit == RepeatUnit.WEEK && !isCustom
             ) { setRepeat(RepeatUnit.WEEK, listOf(dueWeekday), "berulang mingguan") })
             content.addView(optionRow(
-                "Bulanan", "tiap bulan di tanggal yang sama",
+                "Bulanan", "setiap bulan di tanggal yang sama",
                 task.repeatUnit == RepeatUnit.MONTH && !isCustom
             ) { setRepeat(RepeatUnit.MONTH, emptyList(), "berulang bulanan") })
             content.addView(optionRow(
-                "Tahunan", "tiap tahun di tanggal yang sama",
+                "Tahunan", "setiap tahun di tanggal yang sama",
                 task.repeatUnit == RepeatUnit.YEAR && !isCustom
             ) { setRepeat(RepeatUnit.YEAR, emptyList(), "berulang tahunan") })
             content.addView(optionRow(

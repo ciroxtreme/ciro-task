@@ -350,10 +350,29 @@ data class TaskItem(
         if (repeatBasis == RepeatBasis.SELECTED_DATE)
             return "tanggal tertentu (${repeatSelectedDates.size} tanggal)"
         if (repeatUnit == RepeatUnit.NONE) return ""
-        val base = "tiap $repeatInterval $unit"
+        // Preset dibaca natural: Harian = "setiap hari" (bukan "tiap 1
+        // hari"), Mingguan/Bulanan/Tahunan = "setiap minggu/bulan/tahun",
+        // Sen–Jum = "setiap hari kerja" (baik disimpan sebagai harian
+        // berhari maupun mingguan pada Sen–Jum).
+        val workdays = listOf(Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
+            Calendar.THURSDAY, Calendar.FRIDAY)
+        if (repeatBasis == RepeatBasis.DUE_DATE && repeatInterval == 1 &&
+            (repeatUnit == RepeatUnit.DAY || repeatUnit == RepeatUnit.WEEK) &&
+            repeatDays.sorted() == workdays)
+            return "setiap hari kerja"
+        val base = when {
+            repeatBasis == RepeatBasis.COMPLETION_DATE -> "$repeatInterval $unit"
+            repeatUnit == RepeatUnit.DAY && repeatInterval == 1 &&
+                repeatDays.isNotEmpty() ->
+                "setiap " + repeatDays.sorted().joinToString(",") { dayNames[it] ?: "" }
+            repeatInterval == 1 -> "setiap $unit"
+            else -> "setiap $repeatInterval $unit"
+        }
         val extra = when {
             repeatBasis == RepeatBasis.COMPLETION_DATE ->
                 " setelah selesai" + if (repeatSkipWeekend) " · lewati akhir pekan" else ""
+            repeatUnit == RepeatUnit.DAY && repeatInterval == 1 &&
+                repeatDays.isNotEmpty() -> ""
             repeatUnit == RepeatUnit.DAY && repeatDays.isNotEmpty() ->
                 " · " + repeatDays.sorted().joinToString(",") { dayNames[it] ?: "" }
             repeatUnit == RepeatUnit.DAY && repeatSkipWeekend -> " · lewati akhir pekan"
