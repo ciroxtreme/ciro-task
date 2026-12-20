@@ -336,7 +336,10 @@ data class TaskItem(
         return listOf(doneCopy, advanced)
     }
 
-    fun repeatLabel(): String {
+    /** Label pengulangan selalu huruf kecil semua, apa pun bentuknya. */
+    fun repeatLabel(): String = repeatLabelRaw().lowercase()
+
+    private fun repeatLabelRaw(): String {
         val dayNames = mapOf(Calendar.MONDAY to "Sen", Calendar.TUESDAY to "Sel",
             Calendar.WEDNESDAY to "Rab", Calendar.THURSDAY to "Kam", Calendar.FRIDAY to "Jum",
             Calendar.SATURDAY to "Sab", Calendar.SUNDAY to "Min")
