@@ -1653,11 +1653,12 @@ class MainActivity : AppCompatActivity() {
         val hideDone = settingsPrefs().getBoolean("matrix_hide_done", false)
 
         // $ ~/matrix --eisenhower  [⋮]
+        // Bar judul dan tombol titik tiga sama-sama tepat 40dp tingginya.
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(40)
             ).apply { setMargins(0, dp(2), 0, dp(8)) }
         }
         top.addView(TextView(this).apply {
@@ -1665,8 +1666,9 @@ class MainActivity : AppCompatActivity() {
             s.setSpan(ForegroundColorSpan(palette.amber), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             s.append("~/matrix --eisenhower")
             text = s
-            setPadding(dp(10), dp(9), dp(10), dp(9))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
             TerminalTheme.styleText(this, palette.accent, 13f, true)
             TerminalTheme.applySharpBorder(this, palette.surface, palette.border, dp(1))
         })
