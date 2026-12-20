@@ -964,7 +964,7 @@ class MainActivity : AppCompatActivity() {
                 setRepeat(RepeatUnit.NONE, emptyList(), "pengulangan dimatikan")
             })
             content.addView(optionRow(
-                "Harian", "Setiap Hari",
+                "Harian", "setiap hari",
                 task.repeatUnit == RepeatUnit.DAY && task.repeatDays.isEmpty() && !isCustom
             ) { setRepeat(RepeatUnit.DAY, emptyList(), "berulang harian") })
             content.addView(optionRow(

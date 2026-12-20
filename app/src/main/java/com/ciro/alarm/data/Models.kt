@@ -350,7 +350,7 @@ data class TaskItem(
         if (repeatBasis == RepeatBasis.SELECTED_DATE)
             return "Tanggal Tertentu (${repeatSelectedDates.size} Tanggal)"
         if (repeatUnit == RepeatUnit.NONE) return ""
-        // Preset dibaca natural: Harian = "Setiap Hari" (bukan "tiap 1
+        // Preset dibaca natural: Harian = "setiap hari" (bukan "tiap 1
         // hari"), Mingguan/Bulanan/Tahunan = "Setiap Minggu/Bulan/Tahun",
         // Sen–Jum (preset Setiap Hari Kerja) tampil sebagai
         // "tiap hari kecuali sab-min" (baik disimpan sebagai harian
@@ -373,6 +373,7 @@ data class TaskItem(
                 "setiap " + repeatDays.sorted().joinToString(",") {
                     (dayNames[it] ?: "").lowercase()
                 }
+            repeatUnit == RepeatUnit.DAY && repeatInterval == 1 -> "setiap hari"
             repeatInterval == 1 -> "Setiap $unit"
             else -> "Setiap $repeatInterval $unit"
         }
