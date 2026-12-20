@@ -4,33 +4,27 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Checkbox [x] task selesai -->
+    <!-- Kurung siku abu-abu [ ] -->
     <path
-        android:strokeColor="#33FF66"
-        android:strokeWidth="5"
-        android:pathData="M27,30h22v22h-22z" />
-    <path
-        android:strokeColor="#FFB000"
-        android:strokeWidth="5"
-        android:strokeLineCap="square"
-        android:strokeLineJoin="miter"
-        android:pathData="M32,41l5,6l9,-12" />
-    <!-- Prompt terminal > -->
-    <path
-        android:strokeColor="#33FF66"
+        android:fillColor="#00000000"
+        android:strokeColor="#8A8A8A"
         android:strokeWidth="6"
         android:strokeLineCap="square"
         android:strokeLineJoin="miter"
-        android:pathData="M56,32l12,9l-12,9" />
-    <!-- Kursor blok amber _ -->
+        android:pathData="M41,30H27V78H41" />
     <path
-        android:fillColor="#FFB000"
-        android:pathData="M71,47h14v5h-14z" />
-    <!-- Baris daftar task -->
+        android:fillColor="#00000000"
+        android:strokeColor="#8A8A8A"
+        android:strokeWidth="6"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter"
+        android:pathData="M67,30H81V78H67" />
+    <!-- Centang hijau -->
     <path
-        android:fillColor="#1F5C33"
-        android:pathData="M27,62h48v4h-48z" />
-    <path
-        android:fillColor="#174026"
-        android:pathData="M27,71h34v4h-34z" />
+        android:fillColor="#00000000"
+        android:strokeColor="#33FF66"
+        android:strokeWidth="8"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter"
+        android:pathData="M38,55L50,67L71,41" />
 </vector>
