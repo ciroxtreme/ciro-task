@@ -277,7 +277,7 @@ class TaskAdapter(
         setContentClickable(h, true)
     }
 
-    /** Anak kartu yang bisa diklik ([ ], chip kategori, edit, subtask).
+    /** Anak kartu yang bisa diklik ([ ], chip kategori, subtask).
      *  Saat isi kartu memudar jadi tulisan hitung mundur, klik mereka
      *  dimatikan: yang tidak terlihat tidak boleh bisa kepencet
      *  (mis. [ ] tak terlihat malah menyelesaikan task). Sentuhan
@@ -285,7 +285,6 @@ class TaskAdapter(
     private fun setContentClickable(h: TaskVH, clickable: Boolean) {
         h.checkTv.isClickable = clickable
         h.catTv.isClickable = clickable
-        h.editTv.isClickable = clickable
         for (i in 0 until h.subsBox.childCount) h.subsBox.getChildAt(i).isClickable = clickable
     }
 
@@ -409,8 +408,7 @@ class TaskAdapter(
         val catTv: TextView,
         val titleTv: TextView,
         val prioTv: TextView,
-        val recurTv: TextView,
-        val editTv: TextView,
+        val pinTv: TextView,
         val metaTv: TextView,
         val meta2Tv: TextView,
         val repeatTv: TextView,
@@ -519,13 +517,12 @@ class TaskAdapter(
             addView(repeatTv); addView(reminderTv); addView(noteTv); addView(subsWrap)
         }
         val prioTv = TextView(ctx)
-        val recurTv = TextView(ctx).apply { setPadding(0, dp(ctx, 4), 0, 0) }
-        val editTv = TextView(ctx).apply { setPadding(0, dp(ctx, 4), 0, 0) }
+        val pinTv = TextView(ctx).apply { setPadding(0, dp(ctx, 4), 0, 0) }
         val side = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END
             layoutParams = LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = dp(ctx, 8) }
-            addView(prioTv); addView(recurTv); addView(editTv)
+            addView(prioTv); addView(pinTv)
         }
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -552,7 +549,7 @@ class TaskAdapter(
         }
         return TaskVH(
             frame, card, leftActions, rightActions, checkTv, catTv, titleTv,
-            prioTv, recurTv, editTv, metaTv, meta2Tv, repeatTv, reminderTv,
+            prioTv, pinTv, metaTv, meta2Tv, repeatTv, reminderTv,
             noteTv, subsWrap, subsLine, subsBox, main, side, countdownTv
         )
     }
@@ -631,15 +628,29 @@ class TaskAdapter(
             h.titleTv.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
         else h.titleTv.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
 
+        // Kolom kanan: simbol prioritas (!!! merah = tinggi, !! oren =
+        // sedang, ! abu = rendah, tanpa tanda = tanpa prioritas), lalu
+        // pin di bawahnya (posisi bekas "loop"; "edit" sudah dihapus,
+        // ketuk kartu tetap membuka edit).
         h.prioTv.visibility = if (item.priority > 0) View.VISIBLE else View.GONE
-        h.prioTv.text = if (item.priority == 1) "!≪" else "!≫"
-        TerminalTheme.styleText(h.prioTv, if (item.priority >= 3) palette.danger else palette.fgMuted, 11.5f, true)
-        h.recurTv.visibility = if (item.repeatUnit != RepeatUnit.NONE || item.repeatBasis == com.ciro.alarm.data.RepeatBasis.SELECTED_DATE) View.VISIBLE else View.GONE
-        h.recurTv.text = "↻ loop"
-        TerminalTheme.styleText(h.recurTv, palette.fgMuted, 10.5f, false)
-        h.editTv.text = "edit ›"
-        TerminalTheme.styleText(h.editTv, palette.amber, 9.6f, true)
-        h.editTv.setOnClickListener { onEditClick(item) }
+        h.prioTv.text = when (item.priority) { 3 -> "!!!"; 2 -> "!!"; 1 -> "!"; else -> "" }
+        h.prioTv.contentDescription = when (item.priority) {
+            3 -> "Prioritas tinggi"; 2 -> "Prioritas sedang"; 1 -> "Prioritas rendah"; else -> null
+        }
+        TerminalTheme.styleText(
+            h.prioTv,
+            when (item.priority) {
+                3 -> palette.danger
+                2 -> 0xFFFF8C42.toInt()
+                else -> 0xFF8A8A8A.toInt()
+            },
+            11.5f, true
+        )
+        h.side.visibility = if (item.priority > 0 || item.pinned) View.VISIBLE else View.GONE
+        h.pinTv.visibility = if (item.pinned) View.VISIBLE else View.GONE
+        h.pinTv.text = "📌"
+        h.pinTv.contentDescription = if (item.pinned) "Ditandai" else null
+        TerminalTheme.styleText(h.pinTv, palette.amber, 11f, false)
 
         // dateMillis <= 0 = tanpa tanggal (sentinel), jangan format epoch.
         // Format kartu: "21 Des 06:30, Senin" (tanpa jam: "21 Des, Senin").
@@ -675,7 +686,7 @@ class TaskAdapter(
             due.timeInMillis < System.currentTimeMillis()
         }
         // Urutan kartu: 1 tanggal/jam (tanpa nama kategori — kategori
-        // cukup chip PRI/PRIBADI); 2 #tag + pin; 3 ulangi; 4 pengingat;
+        // cukup chip PRI/PRIBADI); 2 #tag (pin di kolom kanan); 3 ulangi; 4 pengingat;
         // 5 catatan; 6 subtask. Baris kosong disembunyikan (GONE).
         h.metaTv.text = if (overdue) {
             // Tanggal/jam merah + "terlewat" di samping jamnya.
@@ -710,7 +721,6 @@ class TaskAdapter(
                 start, sb2.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
             )
         }
-        if (item.pinned) addTag("📌", palette.amber)
         if (item.wontDo) addTag("[SKIP · tidak dilakukan]", palette.accent)
         h.meta2Tv.text = sb2
         h.meta2Tv.visibility = if (sb2.isEmpty()) View.GONE else View.VISIBLE
@@ -869,7 +879,7 @@ class TaskAdapter(
             h.card.postDelayed(runnable, ViewConfiguration.getLongPressTimeout().toLong())
         }
 
-        // Anak kartu yang clickable ([ ], edit ›, subtask) menelan sentuhan
+        // Anak kartu yang clickable ([ ], chip kategori, subtask) menelan sentuhan
         // sendiri, jadi border tahan-lama diamati di sana juga tanpa
         // menghalangi kliknya (return false = klik tetap jalan seperti biasa).
         fun observeChildLongPress(view: View) {
@@ -909,7 +919,6 @@ class TaskAdapter(
         }
         observeChildLongPress(h.checkTv)
         observeChildLongPress(h.catTv)
-        observeChildLongPress(h.editTv)
         for (i in 0 until h.subsBox.childCount) observeChildLongPress(h.subsBox.getChildAt(i))
 
         fun restoreCardPosition() {

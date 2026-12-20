@@ -1633,7 +1633,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Kartu task mockup .task: [chip] judul        edit > [DONE]
+     * Kartu task mockup .task: [chip] judul        !!! [DONE]
      *                                          meta kategori jam
      *                                          ↻ tiap ... (amber)
      */
@@ -1687,10 +1687,27 @@ class MainActivity : AppCompatActivity() {
             TerminalTheme.styleText(this, palette.amber, 10.5f, false)
         })
         card.addView(main)
-        card.addView(TextView(this).apply {
-            text = "edit >"
-            setPadding(0, dp(2), dp(6), 0)
-            TerminalTheme.styleText(this, palette.amber, 9.5f, true)
+        // Kolom kanan: simbol prioritas + pin (tanpa "loop"/"edit").
+        if (t.priority > 0 || t.pinned) card.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+            if (t.priority > 0) addView(TextView(this@MainActivity).apply {
+                text = when (t.priority) { 3 -> "!!!"; 2 -> "!!"; else -> "!" }
+                TerminalTheme.styleText(
+                    this,
+                    when (t.priority) {
+                        3 -> palette.danger
+                        2 -> Color.parseColor("#FF8C42")
+                        else -> Color.parseColor("#8A8A8A")
+                    },
+                    11.5f, true
+                )
+            })
+            if (t.pinned) addView(TextView(this@MainActivity).apply {
+                text = "📌"
+                setPadding(0, dp(4), 0, 0)
+                TerminalTheme.styleText(this, palette.amber, 11f, false)
+            })
         })
         if (badge != null) card.addView(TextView(this).apply {
             text = "[$badge]"
@@ -2764,12 +2781,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Baris list: jam persis di kiri (merah + "terlewat" di bawahnya kalau lewat),
-     *  [x], chip, judul, edit ›. Tanpa meta kategori/tanggal.
+     *  [x], chip, judul, simbol prioritas + pin di kanan. Tanpa meta kategori/tanggal.
      *  "Tanpa Jam" Harian menampilkan baris bersyarat persis mockup, urut:
-     *  #tag + pin, ↻ ulangi (+ durasi), ⏰ pengingat, catatan //, subtask —
+     *  #tag, ↻ ulangi (+ durasi), ⏰ pengingat, catatan //, subtask —
      *  baris kosong tidak ditampilkan.
      *  compact = daftar tanggal terpilih (Bulan/Daftar) dan SEMUA TASK: hanya
-     *  jam, [ ], chip, judul (tanpa edit › dan tanpa baris bersyarat seperti
+     *  jam, [ ], chip, judul (tanpa baris bersyarat seperti
      *  tepat waktu/pin/ulangi) biar bersih. Label/warna mengikuti kartu Task. */
     private fun calTaskRow(t: TaskItem, compact: Boolean = false, isCurrent: Boolean = true): View {
         val row = LinearLayout(this).apply {
@@ -2862,12 +2879,32 @@ class MainActivity : AppCompatActivity() {
             TerminalTheme.styleText(this, if (isCurrent && t.isDone) palette.fgMuted else palette.fg, 11.5f, true)
             if (isCurrent && t.isDone) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
         })
-        if (!compact) r1.addView(TextView(this).apply {
-            text = "edit ›"
-            setPadding(dp(6), 0, 0, 0)
-            isClickable = true
-            TerminalTheme.styleText(this, palette.amber, 10.5f, true)
-            setOnClickListener { openTask(t) }
+        if (!compact && (t.priority > 0 || t.pinned)) r1.addView(LinearLayout(this).apply {
+            // Kolom kanan sama kartu Task: !!! merah tinggi, !! oren
+            // sedang, ! abu rendah, tanpa tanda = tanpa prioritas;
+            // pin di bawahnya (bekas posisi "loop", "edit" dihapus).
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(6), 0, 0, 0) }
+            if (t.priority > 0) addView(TextView(this@MainActivity).apply {
+                text = when (t.priority) { 3 -> "!!!"; 2 -> "!!"; else -> "!" }
+                TerminalTheme.styleText(
+                    this,
+                    when (t.priority) {
+                        3 -> palette.danger
+                        2 -> Color.parseColor("#FF8C42")
+                        else -> Color.parseColor("#8A8A8A")
+                    },
+                    11.5f, true
+                )
+            })
+            if (t.pinned) addView(TextView(this@MainActivity).apply {
+                text = "📌"
+                setPadding(0, dp(4), 0, 0)
+                TerminalTheme.styleText(this, palette.amber, 11f, false)
+            })
         })
         card.addView(r1)
         if (!compact) {
@@ -2882,7 +2919,7 @@ class MainActivity : AppCompatActivity() {
                 })
             }
 
-            // 1) #tag bebas (kotak dashed amber) + 📌 pin + [SKIP] satu baris.
+            // 1) #tag bebas (kotak dashed amber) + [SKIP] satu baris (pin di kanan).
             val sb2 = android.text.SpannableStringBuilder()
             fun addTag(text: String, color: Int) {
                 if (sb2.isNotEmpty()) sb2.append("  ")
@@ -2900,7 +2937,6 @@ class MainActivity : AppCompatActivity() {
                 sb2.setSpan(DashedTagSpan(this, palette.amber, palette.amber),
                     start, sb2.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            if (t.pinned) addTag("📌", palette.amber)
             if (t.wontDo) addTag("[SKIP · tidak dilakukan]", palette.accent)
             if (sb2.isNotEmpty()) metaRow(sb2, palette.fgMuted, 10f, false)
 

@@ -182,7 +182,7 @@ class AlarmActivity : AppCompatActivity() {
             }
             TerminalTheme.applySharpBorder(card, palette.surface, palette.border, dp(1))
 
-            // Baris meta: [EDU] belajar · 21 Des 11:48, Senin ........ !>>
+            // Baris meta: [EDU] belajar · 21 Des 11:48, Senin ........ !!!
             val metaRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -208,10 +208,14 @@ class AlarmActivity : AppCompatActivity() {
             metaRow.addView(tv("  $catName · $dateStr", 11f, palette.fgMuted).apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            val prio = when (task.priority) { 3 -> "!>>"; 2 -> ">>"; 1 -> ">"; else -> "" }
+            val prio = when (task.priority) { 3 -> "!!!"; 2 -> "!!"; 1 -> "!"; else -> "" }
             if (prio.isNotEmpty())
                 metaRow.addView(tv(prio, 11f,
-                    if (task.priority >= 3) palette.danger else palette.amber, true))
+                    when (task.priority) {
+                        3 -> palette.danger
+                        2 -> Color.parseColor("#FF8C42")
+                        else -> Color.parseColor("#8A8A8A")
+                    }, true))
             card.addView(metaRow)
 
             card.addView(tv(task.title, 19f, palette.fg, true, topPad = 8, bottomPad = 4))

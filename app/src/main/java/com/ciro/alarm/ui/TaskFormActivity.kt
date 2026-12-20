@@ -539,7 +539,7 @@ class TaskFormActivity : AppCompatActivity() {
         root.addView(prioLabel)
         val prioFlow = FlowLayout(this)
         val prioChips = mutableListOf<Pair<Int, TextView>>()
-        listOf(0 to "— Tanpa", 1 to "« Rendah", 2 to "» Sedang", 3 to "» Tinggi").forEach { (v, lbl) ->
+        listOf(0 to "— Tanpa", 1 to "! Rendah", 2 to "!! Sedang", 3 to "!!! Tinggi").forEach { (v, lbl) ->
             val c = chip(lbl); prioChips.add(v to c); prioFlow.addView(c)
         }
         fun refreshPrio() = prioChips.forEach { (v, c) -> styleChip(c, v == priority) }
