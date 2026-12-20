@@ -1876,25 +1876,77 @@ class MainActivity : AppCompatActivity() {
             box.addView(row)
         }
 
-        // Legenda di BAWAH grid: kotak dashed, muted + $ amber.
-        box.addView(TextView(this).apply {
-            val s = android.text.SpannableStringBuilder("$ ")
-            s.setSpan(ForegroundColorSpan(palette.amber), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            s.setSpan(StyleSpan(Typeface.BOLD), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            s.append("I kerjakan · II jadwalkan · III delegasikan · IV tunda / hapus — tap [ ] buat centang task.")
-            text = s
-            setLineSpacing(0f, 1.4f)
-            setPadding(dp(9), dp(8), dp(9), dp(8))
+        // Panduan di BAWAH sekali: kotak dashed, satu baris per kuadran.
+        val guide = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(9), dp(8), dp(9), dp(9))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(0, dp(6), 0, 0) }
-            TerminalTheme.styleText(this, palette.fgMuted, 10.5f, false)
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(4).toFloat()
                 setColor(android.graphics.Color.TRANSPARENT)
                 setStroke(dp(1), palette.border, dp(4).toFloat(), dp(3).toFloat())
             }
+        }
+        guide.addView(TextView(this).apply {
+            val s = android.text.SpannableStringBuilder("$ ")
+            s.setSpan(ForegroundColorSpan(palette.amber), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            s.setSpan(StyleSpan(Typeface.BOLD), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            s.append("panduan --kuadran")
+            text = s
+            TerminalTheme.styleText(this, palette.fg, 11f, true)
         })
+        val guideRows = listOf(
+            Triple(quads[0], "Urgent & Important",
+                "kerjakan sekarang — penting & mendesak, nggak boleh ditunda sama sekali."),
+            Triple(quads[1], "Important, Not Urgent",
+                "jadwalkan — penting tapi belum mendesak, kerjakan sebelum jadi urgent."),
+            Triple(quads[2], "Urgent, Not Important",
+                "boleh ditunda / delegasikan — mendesak, tapi nggak penting."),
+            Triple(quads[3], "Not Urgent & Not Important",
+                "tunda / hapus — nggak mendesak dan nggak penting.")
+        )
+        guideRows.forEach { (q, title, desc) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(8), 0, 0)
+            }
+            row.addView(TextView(this).apply {
+                text = q.roman
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT)
+                setPadding(dp(4), dp(2), dp(4), dp(2))
+                TerminalTheme.styleText(this, palette.onAccent, 10f, true)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(2).toFloat()
+                    setColor(q.color)
+                }
+            })
+            row.addView(TextView(this).apply {
+                val s = android.text.SpannableStringBuilder(title)
+                s.setSpan(ForegroundColorSpan(q.color), 0, title.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                s.setSpan(StyleSpan(Typeface.BOLD), 0, title.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                s.append(" — ").append(desc)
+                text = s
+                setLineSpacing(0f, 1.35f)
+                setPadding(dp(8), 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                TerminalTheme.styleText(this, palette.fgMuted, 10.5f, false)
+            })
+            guide.addView(row)
+        }
+        guide.addView(TextView(this).apply {
+            val s = android.text.SpannableStringBuilder("// ")
+            s.setSpan(ForegroundColorSpan(palette.amber), 0, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            s.setSpan(StyleSpan(Typeface.BOLD), 0, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            s.append("prioritas: Tinggi = I · Sedang = II · Rendah = III · Tanpa = IV — tap [ ] buat centang task.")
+            text = s
+            setLineSpacing(0f, 1.4f)
+            setPadding(0, dp(9), 0, 0)
+            TerminalTheme.styleText(this, palette.fgMuted, 10f, false)
+        })
+        box.addView(guide)
 
         box.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64))
