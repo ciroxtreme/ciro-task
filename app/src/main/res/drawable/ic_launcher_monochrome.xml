@@ -11,19 +11,19 @@
         android:strokeWidth="6"
         android:strokeLineCap="square"
         android:strokeLineJoin="miter"
-        android:pathData="M41,30H27V78H41" />
+        android:pathData="M42,33H30V75H42" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
         android:strokeWidth="6"
         android:strokeLineCap="square"
         android:strokeLineJoin="miter"
-        android:pathData="M67,30H81V78H67" />
+        android:pathData="M66,33H78V75H66" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="8"
+        android:strokeWidth="7.5"
         android:strokeLineCap="square"
         android:strokeLineJoin="miter"
-        android:pathData="M38,55L50,67L71,41" />
+        android:pathData="M40,55L51,66L69,43" />
 </vector>

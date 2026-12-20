@@ -11,6 +11,8 @@ import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
@@ -130,6 +132,72 @@ class TaskFormActivity : AppCompatActivity() {
     private var calMonth = 11
     private var durDays = 1
     private var durTouched = false
+    // Guard buru-buru (task baru saja): prioritas & waktu yang belum disentuh
+    // ditahan sekali saat Tambah ditekan, di-scroll otomatis + nyala warna-warni.
+    private var prioTouched = false
+    private var timeTouched = false
+    private var guardWarned = false
+    private var guardActive = false
+    private var prioLabelView: TextView? = null
+    private var prioChipViews: List<Pair<Int, TextView>> = emptyList()
+    private var waktuLabelView: TextView? = null
+    private var timeBoxView: View? = null
+    private var timeTvView: TextView? = null
+    private var cekBarView: TextView? = null
+    private val rainbowHandler = Handler(Looper.getMainLooper())
+    private var rainbowStep = 0
+    private var rainbowRunnable: Runnable? = null
+    private val rainbowColors = listOf(
+        0xFFFF4444.toInt(), 0xFFFFB000.toInt(), 0xFF33FF66.toInt(),
+        0xFF00D4FF.toInt(), 0xFFB967FF.toInt()
+    )
+
+    private fun applyRainbow(color: Int) {
+        if (!prioTouched) {
+            prioLabelView?.setTextColor(color)
+            prioChipViews.forEach { (_, c) ->
+                c.setTextColor(color)
+                TerminalTheme.applySharpBorder(c, palette.surface, color, dp(2))
+            }
+        }
+        if (!timeTouched) {
+            waktuLabelView?.setTextColor(color)
+            timeTvView?.setTextColor(color)
+            timeBoxView?.let { TerminalTheme.applySharpBorder(it, palette.surface, color, dp(2)) }
+        }
+        cekBarView?.setTextColor(color)
+    }
+
+    private fun startRainbow() {
+        stopRainbow(restore = false)
+        val r = object : Runnable {
+            override fun run() {
+                applyRainbow(rainbowColors[rainbowStep % rainbowColors.size])
+                rainbowStep++
+                rainbowHandler.postDelayed(this, 180)
+            }
+        }
+        rainbowRunnable = r
+        rainbowHandler.post(r)
+    }
+
+    private fun stopRainbow(restore: Boolean = true) {
+        rainbowRunnable?.let { rainbowHandler.removeCallbacks(it) }
+        rainbowRunnable = null
+        if (!restore) return
+        prioLabelView?.let { TerminalTheme.styleText(it, palette.fgMuted, 10f, true) }
+        prioChipViews.forEach { (v, c) -> styleChip(c, v == priority) }
+        waktuLabelView?.let { TerminalTheme.styleText(it, palette.fgMuted, 10f, true) }
+        timeBoxView?.let { TerminalTheme.applySharpBorder(it, palette.surface, palette.border) }
+        timeTvView?.let {
+            TerminalTheme.styleText(it, if (selectedHour >= 0) palette.fg else palette.fgMuted, 12.5f, true)
+        }
+    }
+
+    override fun onDestroy() {
+        rainbowRunnable?.let { rainbowHandler.removeCallbacks(it) }
+        super.onDestroy()
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun dayStart(ms: Long): Long = Calendar.getInstance().apply {
@@ -302,7 +370,12 @@ class TaskFormActivity : AppCompatActivity() {
         }
         scroll.addView(root)
         setContentView(scroll)
-        fun scrollTo(v: View) = scroll.post { scroll.smoothScrollTo(0, v.top) }
+        fun scrollTo(v: View) = scroll.post {
+            var y = 0
+            var cur: View? = v
+            while (cur != null && cur !== scroll) { y += cur.top; cur = cur.parent as? View }
+            scroll.smoothScrollTo(0, maxOf(0, y - dp(8)))
+        }
 
         val monthNames = listOf("Januari", "Februari", "Maret", "April", "Mei", "Juni",
             "Juli", "Agustus", "September", "Oktober", "November", "Desember")
@@ -343,14 +416,41 @@ class TaskFormActivity : AppCompatActivity() {
         ))
 
         // Prioritas
-        root.addView(label("--PRIORITAS"))
+        val cekBar = TextView(this).apply {
+            text = "// CEK DULU: prioritas & jam belum dipasang — pencet Tambah sekali lagi kalau memang sengaja"
+            setLineSpacing(0f, 1.3f)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+            visibility = View.GONE
+            TerminalTheme.styleText(this, palette.amber, 10.5f, true)
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.amber, dp(1))
+        }
+        cekBarView = cekBar
+        root.addView(cekBar)
+        val prioLabel = label("--PRIORITAS")
+        prioLabelView = prioLabel
+        root.addView(prioLabel)
         val prioFlow = FlowLayout(this)
         val prioChips = mutableListOf<Pair<Int, TextView>>()
         listOf(0 to "— Tanpa", 1 to "« Rendah", 2 to "» Sedang", 3 to "» Tinggi").forEach { (v, lbl) ->
             val c = chip(lbl); prioChips.add(v to c); prioFlow.addView(c)
         }
         fun refreshPrio() = prioChips.forEach { (v, c) -> styleChip(c, v == priority) }
-        prioChips.forEach { (v, c) -> c.setOnClickListener { priority = v; refreshPrio() } }
+        prioChipViews = prioChips
+        prioChips.forEach { (v, c) -> c.setOnClickListener {
+            priority = v; prioTouched = true; refreshPrio()
+            TerminalTheme.styleText(prioLabel, palette.fgMuted, 10f, true)
+            if (guardActive) {
+                if (!timeTouched) {
+                    // Prioritas beres, lanjut scroll ke --WAKTU yang masih nyala.
+                    waktuLabelView?.let { scrollTo(it) }
+                } else {
+                    guardActive = false; cekBar.visibility = View.GONE; stopRainbow()
+                }
+            }
+        } }
         refreshPrio()
         root.addView(prioFlow)
 
@@ -639,7 +739,9 @@ class TaskFormActivity : AppCompatActivity() {
         refreshNoDate()
 
         // Waktu: satu box "15.00" + ikon jam (mockup); hapus jam lewat tombol netral dialog
-        jadwalBox.addView(label("--WAKTU"))
+        val waktuLabel = label("--WAKTU")
+        waktuLabelView = waktuLabel
+        jadwalBox.addView(waktuLabel)
         val timeBox = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -666,14 +768,28 @@ class TaskFormActivity : AppCompatActivity() {
             }
         }
         timeBox.setOnClickListener {
+            fun onTimeChosen() {
+                timeTouched = true; refreshTime()
+                TerminalTheme.styleText(waktuLabel, palette.fgMuted, 10f, true)
+                TerminalTheme.applySharpBorder(timeBox, palette.surface, palette.border)
+                if (guardActive) {
+                    if (!prioTouched) {
+                        prioLabelView?.let { scrollTo(it) }
+                    } else {
+                        guardActive = false; cekBar.visibility = View.GONE; stopRainbow()
+                    }
+                }
+            }
             val dlg = TimePickerDialog(this, { _, hh, mm ->
-                selectedHour = hh; selectedMinute = mm; refreshTime()
+                selectedHour = hh; selectedMinute = mm; onTimeChosen()
             }, if (selectedHour >= 0) selectedHour else 9, if (selectedMinute >= 0) selectedMinute else 0, true)
             dlg.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "tanpa jam") { _, _ ->
-                selectedHour = -1; selectedMinute = -1; refreshTime()
+                selectedHour = -1; selectedMinute = -1; onTimeChosen()
             }
             dlg.show()
         }
+        timeBoxView = timeBox
+        timeTvView = timeTv
         refreshTime()
         jadwalBox.addView(timeBox)
 
@@ -1264,6 +1380,19 @@ class TaskFormActivity : AppCompatActivity() {
                     etTitle.requestFocus()
                     return@setOnClickListener
                 }
+                // Guard buru-buru: task baru, prioritas/jam belum disentuh ->
+                // tahan sekali, scroll ke yang belum + nyala warna-warni.
+                // Pencet Tambah sekali lagi = memang sengaja, tetap tersimpan.
+                if (editingTask == null && !guardWarned && (!prioTouched || !timeTouched)) {
+                    guardWarned = true
+                    guardActive = true
+                    cekBar.visibility = View.VISIBLE
+                    startRainbow()
+                    val target = if (!prioTouched) prioLabelView else waktuLabelView
+                    target?.let { scrollTo(it) }
+                    return@setOnClickListener
+                }
+                stopRainbow()
                 // Subtask yang masih diketik di editor inline belum masuk list;
                 // simpan dulu, kalau tidak subtask terakhir hilang saat save.
                 if (subEditorOpen) commitOpenSub?.invoke()
