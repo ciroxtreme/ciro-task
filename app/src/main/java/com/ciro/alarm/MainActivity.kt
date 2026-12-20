@@ -2074,22 +2074,12 @@ class MainActivity : AppCompatActivity() {
         if (calShowCompleted()) 0
         else calOccurrencesRaw(fromDay, toDay).count { it.isCurrent && it.task.isDone }
 
-    /** Menu ⋮ "$ tampilan --kalender": satu toggle task selesai. */
-    private fun showCalViewMenu() {
+    /** ⋮ Kalender sama kayak Matrix: ketuk langsung toggle, tanpa menu. */
+    private fun toggleCalCompleted() {
         val show = calShowCompleted()
-        val label = (if (show) "[x] " else "[ ] ") +
-            "Tampilkan task selesai " + if (show) "ON" else "OFF"
-        AlertDialog.Builder(this)
-            .setTitle("\$ tampilan --kalender")
-            .setItems(arrayOf(label)) { _, _ ->
-                settingsPrefs().edit().putBoolean("cal_show_completed", !show).apply()
-                toastInfo(
-                    if (show) "[ ] task selesai disembunyikan"
-                    else "[x] task selesai ditampilkan"
-                )
-                renderPage()
-            }
-            .show()
+        settingsPrefs().edit().putBoolean("cal_show_completed", !show).apply()
+        toastInfo(if (show) "task selesai disembunyikan" else "task selesai ditampilkan")
+        renderPage()
     }
 
     private fun calMonthRange(): Pair<Long, Long> {
@@ -2259,48 +2249,44 @@ class MainActivity : AppCompatActivity() {
 
         // $ now 19 Desember 2026, 07:11 — jam jalan; klik = balik ke bulan/hari sekarang
         // di mode Bulan, Harian, maupun Daftar, sejauh apa pun sudah digeser.
+        // Bar $ now + kotak ⋮ terpisah 40x40 di kanan, persis Matrix.
         box.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(40)
             ).apply { setMargins(0, dp(2), 0, dp(8)) }
-            isClickable = true
-            isFocusable = true
-            TerminalTheme.applySharpBorder(this, palette.surface, palette.border, dp(1))
-            setOnClickListener {
-                calSelectedDay = startOfDay(System.currentTimeMillis())
-                calCursorDay = calSelectedDay
-                renderPage()
-            }
-            addView(TextView(this@MainActivity).apply {
-                text = calNowText()
-                setPadding(dp(10), dp(9), 0, dp(9))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                TerminalTheme.styleText(this, palette.accent, 13f, true)
-                calNowLabel = this
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = "↩ hari ini"
-                setPadding(0, dp(9), dp(2), dp(9))
-                TerminalTheme.styleText(this, palette.fgMuted, 11f, false)
-            })
-            // ⋮ di samping "hari ini": menu tampil/sembunyi task selesai.
-            // Amber bertitik saat task selesai sedang disembunyikan.
-            val showDone = calShowCompleted()
-            addView(TextView(this@MainActivity).apply {
-                text = if (showDone) "⋮" else "⋮•"
-                contentDescription = "Tampilan kalender"
-                gravity = Gravity.CENTER
-                minWidth = dp(36)
-                setPadding(dp(4), dp(9), dp(8), dp(9))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
                 isClickable = true
                 isFocusable = true
-                TerminalTheme.styleText(
-                    this, if (showDone) palette.fgMuted else palette.amber, 15f, true
-                )
-                setOnClickListener { showCalViewMenu() }
+                TerminalTheme.applySharpBorder(this, palette.surface, palette.border, dp(1))
+                setOnClickListener {
+                    calSelectedDay = startOfDay(System.currentTimeMillis())
+                    calCursorDay = calSelectedDay
+                    renderPage()
+                }
+                addView(TextView(this@MainActivity).apply {
+                    text = calNowText()
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), 0, 0, 0)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+                    TerminalTheme.styleText(this, palette.accent, 13f, true)
+                    calNowLabel = this
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "↩ hari ini"
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, 0, dp(10), 0)
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)
+                    )
+                    TerminalTheme.styleText(this, palette.fgMuted, 11f, false)
+                })
             })
+            addView(topBarTextBtn("⋮") { toggleCalCompleted() })
         })
         box.addView(calModeSelector())
 
