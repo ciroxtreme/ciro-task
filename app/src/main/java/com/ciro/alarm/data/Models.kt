@@ -353,14 +353,14 @@ data class TaskItem(
         // Preset dibaca natural: Harian = "Setiap Hari" (bukan "tiap 1
         // hari"), Mingguan/Bulanan/Tahunan = "Setiap Minggu/Bulan/Tahun",
         // Sen–Jum (preset Setiap Hari Kerja) tampil sebagai
-        // "Tiap Hari Kecuali Sab-Min" (baik disimpan sebagai harian
+        // "tiap hari kecuali sab-min" (baik disimpan sebagai harian
         // berhari maupun mingguan pada Sen–Jum).
         val workdays = listOf(Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
             Calendar.THURSDAY, Calendar.FRIDAY)
         if (repeatBasis == RepeatBasis.DUE_DATE && repeatInterval == 1 &&
             (repeatUnit == RepeatUnit.DAY || repeatUnit == RepeatUnit.WEEK) &&
             repeatDays.sorted() == workdays)
-            return "Tiap Hari Kecuali Sab-Min"
+            return "tiap hari kecuali sab-min"
         val base = when {
             repeatBasis == RepeatBasis.COMPLETION_DATE -> "$repeatInterval $unit"
             repeatUnit == RepeatUnit.DAY && repeatInterval == 1 &&
