@@ -344,14 +344,14 @@ data class TaskItem(
         val months = listOf("Januari","Februari","Maret","April","Mei","Juni","Juli",
             "Agustus","September","Oktober","November","Desember")
         val unit = when (repeatUnit) {
-            RepeatUnit.DAY -> "hari"; RepeatUnit.WEEK -> "minggu"
-            RepeatUnit.MONTH -> "bulan"; RepeatUnit.YEAR -> "tahun"; RepeatUnit.NONE -> ""
+            RepeatUnit.DAY -> "Hari"; RepeatUnit.WEEK -> "Minggu"
+            RepeatUnit.MONTH -> "Bulan"; RepeatUnit.YEAR -> "Tahun"; RepeatUnit.NONE -> ""
         }
         if (repeatBasis == RepeatBasis.SELECTED_DATE)
-            return "tanggal tertentu (${repeatSelectedDates.size} tanggal)"
+            return "Tanggal Tertentu (${repeatSelectedDates.size} Tanggal)"
         if (repeatUnit == RepeatUnit.NONE) return ""
-        // Preset dibaca natural: Harian = "setiap hari" (bukan "tiap 1
-        // hari"), Mingguan/Bulanan/Tahunan = "setiap minggu/bulan/tahun",
+        // Preset dibaca natural: Harian = "Setiap Hari" (bukan "tiap 1
+        // hari"), Mingguan/Bulanan/Tahunan = "Setiap Minggu/Bulan/Tahun",
         // Sen–Jum (preset Setiap Hari Kerja) tampil sebagai
         // "Tiap Hari Kecuali Sab-Min" (baik disimpan sebagai harian
         // berhari maupun mingguan pada Sen–Jum).
@@ -365,33 +365,33 @@ data class TaskItem(
             repeatBasis == RepeatBasis.COMPLETION_DATE -> "$repeatInterval $unit"
             repeatUnit == RepeatUnit.DAY && repeatInterval == 1 &&
                 repeatDays.isNotEmpty() ->
-                "setiap " + repeatDays.sorted().joinToString(",") { dayNames[it] ?: "" }
-            repeatInterval == 1 -> "setiap $unit"
-            else -> "setiap $repeatInterval $unit"
+                "Setiap " + repeatDays.sorted().joinToString(",") { dayNames[it] ?: "" }
+            repeatInterval == 1 -> "Setiap $unit"
+            else -> "Setiap $repeatInterval $unit"
         }
         val extra = when {
             repeatBasis == RepeatBasis.COMPLETION_DATE ->
-                " setelah selesai" + if (repeatSkipWeekend) " · lewati akhir pekan" else ""
+                " Setelah Selesai" + if (repeatSkipWeekend) " · Lewati Akhir Pekan" else ""
             repeatUnit == RepeatUnit.DAY && repeatInterval == 1 &&
                 repeatDays.isNotEmpty() -> ""
             repeatUnit == RepeatUnit.DAY && repeatDays.isNotEmpty() ->
                 " · " + repeatDays.sorted().joinToString(",") { dayNames[it] ?: "" }
-            repeatUnit == RepeatUnit.DAY && repeatSkipWeekend -> " · lewati akhir pekan"
+            repeatUnit == RepeatUnit.DAY && repeatSkipWeekend -> " · Lewati Akhir Pekan"
             repeatUnit == RepeatUnit.WEEK && repeatDays.isNotEmpty() ->
-                " pada " + repeatDays.sorted().joinToString(",") { dayNames[it] ?: "" }
+                " Pada " + repeatDays.sorted().joinToString(",") { dayNames[it] ?: "" }
             repeatUnit == RepeatUnit.MONTH && repeatMonthMode == "WEEK" ->
-                " pada ${ordinals[repeatWeekOrdinal]} ${dayNames[repeatWeekDay]}"
+                " Pada ${ordinals[repeatWeekOrdinal]} ${dayNames[repeatWeekDay]}"
             repeatUnit == RepeatUnit.MONTH && repeatMonthMode == "WORKDAY" ->
-                if (repeatWorkdayLast) " pada hari kerja terakhir" else " pada hari kerja pertama"
+                if (repeatWorkdayLast) " Pada Hari Kerja Terakhir" else " Pada Hari Kerja Pertama"
             repeatUnit == RepeatUnit.MONTH ->
-                (if (repeatMonthDay == -1) " pada hari terakhir"
-                 else if (repeatMonthDay > 0) " pada tanggal $repeatMonthDay" else "") +
-                if (repeatSkipWeekend) " · lewati akhir pekan" else ""
+                (if (repeatMonthDay == -1) " Pada Hari Terakhir"
+                 else if (repeatMonthDay > 0) " Pada Tanggal $repeatMonthDay" else "") +
+                if (repeatSkipWeekend) " · Lewati Akhir Pekan" else ""
             repeatUnit == RepeatUnit.YEAR && repeatYearMode == "WEEK" ->
-                " pada ${ordinals[repeatWeekOrdinal]} ${dayNames[repeatWeekDay]} dari " +
+                " Pada ${ordinals[repeatWeekOrdinal]} ${dayNames[repeatWeekDay]} Dari " +
                     months.getOrElse(if (repeatYearMonth in 0..11) repeatYearMonth else 0) { "" }
             repeatUnit == RepeatUnit.YEAR && repeatMonthDay > 0 ->
-                " pada $repeatMonthDay " +
+                " Pada $repeatMonthDay " +
                     months.getOrElse(if (repeatYearMonth in 0..11) repeatYearMonth else 0) { "" }
             else -> ""
         }

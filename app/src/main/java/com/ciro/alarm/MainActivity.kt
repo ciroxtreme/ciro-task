@@ -964,23 +964,23 @@ class MainActivity : AppCompatActivity() {
                 setRepeat(RepeatUnit.NONE, emptyList(), "pengulangan dimatikan")
             })
             content.addView(optionRow(
-                "Harian", "setiap hari",
+                "Harian", "Setiap Hari",
                 task.repeatUnit == RepeatUnit.DAY && task.repeatDays.isEmpty() && !isCustom
             ) { setRepeat(RepeatUnit.DAY, emptyList(), "berulang harian") })
             content.addView(optionRow(
-                "Setiap hari kerja", "Sen–Jum",
+                "Setiap Hari Kerja", "Sen–Jum",
                 task.repeatUnit == RepeatUnit.DAY && task.repeatDays.containsAll(workdays) && !isCustom
             ) { setRepeat(RepeatUnit.DAY, workdays, "berulang Sen–Jum") })
             content.addView(optionRow(
-                "Mingguan", "setiap minggu di hari yang sama",
+                "Mingguan", "Setiap Minggu di Hari yang Sama",
                 task.repeatUnit == RepeatUnit.WEEK && !isCustom
             ) { setRepeat(RepeatUnit.WEEK, listOf(dueWeekday), "berulang mingguan") })
             content.addView(optionRow(
-                "Bulanan", "setiap bulan di tanggal yang sama",
+                "Bulanan", "Setiap Bulan di Tanggal yang Sama",
                 task.repeatUnit == RepeatUnit.MONTH && !isCustom
             ) { setRepeat(RepeatUnit.MONTH, emptyList(), "berulang bulanan") })
             content.addView(optionRow(
-                "Tahunan", "setiap tahun di tanggal yang sama",
+                "Tahunan", "Setiap Tahun di Tanggal yang Sama",
                 task.repeatUnit == RepeatUnit.YEAR && !isCustom
             ) { setRepeat(RepeatUnit.YEAR, emptyList(), "berulang tahunan") })
             content.addView(optionRow(
@@ -1225,7 +1225,7 @@ class MainActivity : AppCompatActivity() {
                     enabled = task.isRecurring(), section = "ulangi") { skipRecurrence() },
                 DateMenuCell(R.drawable.ic_cal_x, null, "Bersihkan", "hapus tanggal", section = "tanggal") { clearDate() },
                 DateMenuCell(R.drawable.ic_cal_loop, null, "Ulangi",
-                    task.repeatLabel().ifEmpty { "tidak berulang" }, section = "ulangi") { showRepeat() },
+                    task.repeatLabel().ifEmpty { "Tidak Berulang" }, section = "ulangi") { showRepeat() },
                 DateMenuCell(R.drawable.ic_cal_sun_down, null, "Hari ini Sore",
                     "${fmtDay(dayAt(0))} · 18:00", section = "tanggal") { applyDay(dayAt(0), 18, 0, "hari ini sore 18:00") },
                 DateMenuCell(R.drawable.ic_cal_clock, null, "Menunda", "+1 jam · besok · …", section = "pengingat") { showSnooze() }
