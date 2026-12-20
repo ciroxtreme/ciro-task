@@ -1418,10 +1418,11 @@ class MainActivity : AppCompatActivity() {
     private fun topBarTextBtn(text: String, onClick: () -> Unit): TextView = TextView(this).apply {
         this.text = text
         gravity = Gravity.CENTER
-        layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
+        includeFontPadding = false
+        layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
             .apply { setMargins(dp(6), 0, 0, 0) }
         setOnClickListener { onClick() }
-        TerminalTheme.styleText(this, palette.accent, 14f, true)
+        TerminalTheme.styleText(this, palette.accent, 22f, true)
         TerminalTheme.applySharpBorder(this, palette.surface, palette.border, dp(1))
     }
 
