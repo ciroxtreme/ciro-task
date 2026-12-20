@@ -3694,7 +3694,7 @@ class MainActivity : AppCompatActivity() {
             kategoriBody.addView(row)
         }
         kategoriBody.addView(dashedBtn("+ kategori baru") { editCategoryDialog(null, "") }
-            .apply { (layoutParams as LinearLayout.LayoutParams).setMargins(0, dp(2), 0, dp(12)) })
+            .apply { (layoutParams as LinearLayout.LayoutParams).setMargins(0, dp(2), 0, 0) })
 
         // ----- set-rows -----
         fun setRow(tile: String, text: String, chev: String, onClick: () -> Unit): LinearLayout {
@@ -3732,28 +3732,32 @@ class MainActivity : AppCompatActivity() {
             })
             return row
         }
+        // ----- PENGATURAN --SETTING: tema/pengingat/alarm/sync/locale -----
+        // Dulu baris HIJAU/BELL/ALRM/CAL/LANG lepas di bawah KATEGORI;
+        // sekarang masuk section lipat ini (default terlipat, state tersimpan).
+        val pengaturanBody = collapsibleSection(box, "pengaturan", "pengaturan --setting", null)
         val (themeTile, themeLabel) = when (repo.getThemeMode()) {
             TerminalThemeMode.DARK_GREEN -> "HIJAU" to "tema --hitam-hijau"
             TerminalThemeMode.DARK_AMBER -> "AMBER" to "tema --hitam-amber"
             TerminalThemeMode.LIGHT -> "PUTIH" to "tema --putih"
         }
-        box.addView(setRow(themeTile, themeLabel, "ganti ›") {
+        pengaturanBody.addView(setRow(themeTile, themeLabel, "ganti ›") {
             val modes = TerminalThemeMode.values()
             repo.setThemeMode(modes[(repo.getThemeMode().ordinal + 1) % modes.size])
             renderAll()
         })
-        box.addView(setRow("BELL", "pengingat --cron", "07.00 ›") {
+        pengaturanBody.addView(setRow("BELL", "pengingat --cron", "07.00 ›") {
             toastInfo("Pengingat aktif jam 07.00 & 19.00")
         })
-        box.addView(setRow("ALRM", "tes alarm --bunyi", "preview ›") {
+        pengaturanBody.addView(setRow("ALRM", "tes alarm --bunyi", "preview ›") {
             startActivity(Intent(this, AlarmActivity::class.java).apply {
                 putExtra(AlarmScheduler.EXTRA_TEST, true)
             })
         })
-        box.addView(setRow("CAL", "sync --calendar", "›") {
+        pengaturanBody.addView(setRow("CAL", "sync --calendar", "›") {
             toastInfo("Sinkronisasi kalender — belum tersambung")
         })
-        box.addView(setRow("LANG", "locale", "Indonesia ›") {
+        pengaturanBody.addView(setRow("LANG", "locale", "Indonesia ›") {
             toastInfo("locale: Indonesia")
         })
 
