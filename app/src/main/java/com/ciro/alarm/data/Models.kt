@@ -448,3 +448,34 @@ data class TaskItem(
         }
     }
 }
+
+/**
+ * Deteksi tabrakan jadwal: task lain (belum selesai, bukan wontDo) yang
+ * punya kejadian di salah satu [days] pada jam:menit yang sama persis.
+ * Kejadian task berulang ikut dihitung lewat occurrencesBetween, jadi
+ * task harian/mingguan/kustom yang jatuh di hari itu ketangkap juga.
+ * Hasil: pasangan (task yang nabrak, hari tabrakannya), urut hari.
+ */
+fun scheduleConflicts(
+    tasks: List<TaskItem>,
+    days: Collection<Long>,
+    hour: Int,
+    minute: Int,
+    excludeId: String? = null
+): List<Pair<TaskItem, Long>> {
+    if (hour < 0 || days.isEmpty()) return emptyList()
+    fun startOfDay(ms: Long): Long = Calendar.getInstance().apply {
+        timeInMillis = ms
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    val wanted = days.map { startOfDay(it) }.distinct().sorted()
+    val out = mutableListOf<Pair<TaskItem, Long>>()
+    for (t in tasks) {
+        if (t.id == excludeId || t.isDone || t.wontDo) continue
+        if (t.timeHour != hour || t.timeMinute != minute) continue
+        val occ = t.occurrencesBetween(wanted.first(), wanted.last()).toSet()
+        for (d in wanted) if (d in occ) out.add(t to d)
+    }
+    return out.sortedBy { it.second }
+}

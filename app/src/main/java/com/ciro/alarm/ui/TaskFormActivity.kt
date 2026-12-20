@@ -29,6 +29,7 @@ import com.ciro.alarm.data.RepeatBasis
 import com.ciro.alarm.data.RepeatUnit
 import com.ciro.alarm.data.SubTask
 import com.ciro.alarm.data.TaskItem
+import com.ciro.alarm.data.scheduleConflicts
 import com.ciro.alarm.AlarmScheduler
 import com.ciro.alarm.data.TaskRepository
 import java.util.Calendar
@@ -144,6 +145,110 @@ class TaskFormActivity : AppCompatActivity() {
     private var timeBoxView: View? = null
     private var timeTvView: TextView? = null
     private var cekBarView: TextView? = null
+    // Peringatan tabrakan jadwal: hint di bawah --WAKTU + di atas tombol
+    // simpan, dialog WARNING sebelum guard prioritas (cek tabrakan duluan).
+    private val conflictHintViews = mutableListOf<TextView>()
+    private var conflictBypass = false
+
+    private fun candidateDays(): List<Long> {
+        if (noDate || selectedHour < 0) return emptyList()
+        if (repeatMode == "kustom" && repeatBasis == RepeatBasis.SELECTED_DATE &&
+            repeatSelectedDates.isNotEmpty())
+            return repeatSelectedDates.map { dayStart(it) }
+        val start = dayStart(selectedDateMillis)
+        val n = if (durTouched) durDays.coerceAtLeast(1) else 1
+        return (0 until n).map { start + it * 86_400_000L }
+    }
+
+    private fun currentConflicts(): List<Pair<TaskItem, Long>> =
+        scheduleConflicts(repo.getTasks(), candidateDays(), selectedHour, selectedMinute,
+            editingTask?.id)
+
+    private fun makeConflictHint(): TextView = TextView(this).apply {
+        setLineSpacing(0f, 1.3f)
+        setPadding(dp(8), dp(6), dp(8), dp(6))
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(8) }
+        visibility = View.GONE
+        TerminalTheme.styleText(this, palette.amber, 10.5f, true)
+        TerminalTheme.applySharpBorder(this, palette.surface, palette.amber, dp(1))
+        conflictHintViews.add(this)
+    }
+
+    private fun refreshConflictHint() {
+        if (conflictHintViews.isEmpty()) return
+        val conflicts = currentConflicts()
+        val jam = String.format(Locale.getDefault(), "%02d:%02d", selectedHour, selectedMinute)
+        val text = if (conflicts.isEmpty()) "" else
+            "// TABRAKAN JADWAL — $jam sudah ada \"" + conflicts.first().first.title + "\"" +
+            if (conflicts.size > 1) " (+" + (conflicts.size - 1) + " lagi)" else ""
+        conflictHintViews.forEach {
+            it.text = text
+            it.visibility = if (conflicts.isEmpty()) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun showConflictDialog(
+        conflicts: List<Pair<TaskItem, Long>>,
+        onChangeTime: () -> Unit,
+        onKeep: () -> Unit
+    ) {
+        val idLocale = Locale("id", "ID")
+        val jam = String.format(idLocale, "%02d:%02d", selectedHour, selectedMinute)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.amber, dp(2), 12f)
+        }
+        container.addView(TextView(this).apply {
+            text = "$ WARNING --tabrakan-jadwal"
+            TerminalTheme.styleText(this, palette.amber, 13f, true)
+        })
+        conflicts.forEach { (t, day) ->
+            container.addView(TextView(this).apply {
+                text = "[" + t.categoryCode + "] " + t.title + " — " +
+                    java.text.SimpleDateFormat("d MMM", idLocale).format(java.util.Date(day)) +
+                    " " + jam
+                setPadding(0, dp(6), 0, 0)
+                TerminalTheme.styleText(this, palette.fg, 11.5f, true)
+            })
+        }
+        container.addView(TextView(this).apply {
+            text = "// " + (conflicts.size + 1) + " alarm bunyi barengan di " + jam +
+                " — alarm ganda"
+            setPadding(0, dp(8), 0, 0)
+            TerminalTheme.styleText(this, palette.fgMuted, 10.5f, false)
+        })
+        val dialog = android.app.AlertDialog.Builder(this).setView(container).create()
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(14), 0, 0)
+        }
+        btnRow.addView(TextView(this).apply {
+            text = "$ ganti jam"
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(10))
+            isClickable = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { rightMargin = dp(8) }
+            TerminalTheme.styleText(this, palette.amber, 12f, true)
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.amber, dp(1))
+            setOnClickListener { dialog.dismiss(); onChangeTime() }
+        })
+        btnRow.addView(TextView(this).apply {
+            text = "$ tetap simpan"
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(10))
+            isClickable = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            TerminalTheme.styleText(this, palette.onAccent, 12f, true)
+            TerminalTheme.applySharpBorder(this, palette.accent, palette.accent)
+            setOnClickListener { dialog.dismiss(); onKeep() }
+        })
+        container.addView(btnRow)
+        dialog.show()
+    }
     private val rainbowHandler = Handler(Looper.getMainLooper())
     private var rainbowStep = 0
     private var rainbowRunnable: Runnable? = null
@@ -580,6 +685,7 @@ class TaskFormActivity : AppCompatActivity() {
             sdBox.text = fmt.format(java.util.Date(selectedDateMillis + (durDays - 1) * 86_400_000L))
             durChips.forEach { (days, c) -> styleChip(c, durTouched && days == durDays) }
             val legacy = editingTask?.durationMinutes ?: 0
+            refreshConflictHint()
             durSummary.text = if (!durTouched && legacy > 0 && legacy % 1440 != 0) {
                 "Durasi: $legacy menit"
             } else {
@@ -624,7 +730,7 @@ class TaskFormActivity : AppCompatActivity() {
         // chip tanpa tanggal kecil di baris Dipilih (fitur tetap ada, tampilan tetap mockup)
         val chipNoDate = chip("tanpa tanggal")
         fun refreshNoDate() { styleChip(chipNoDate, noDate, 9.5f); refreshTabs(durasiTab) }
-        chipNoDate.setOnClickListener { noDate = !noDate; refreshNoDate() }
+        chipNoDate.setOnClickListener { noDate = !noDate; refreshNoDate(); refreshConflictHint() }
 
         renderCalendar = {
             calContainer.removeAllViews()
@@ -769,7 +875,7 @@ class TaskFormActivity : AppCompatActivity() {
         }
         timeBox.setOnClickListener {
             fun onTimeChosen() {
-                timeTouched = true; refreshTime()
+                timeTouched = true; refreshTime(); refreshConflictHint()
                 TerminalTheme.styleText(waktuLabel, palette.fgMuted, 10f, true)
                 TerminalTheme.applySharpBorder(timeBox, palette.surface, palette.border)
                 if (guardActive) {
@@ -792,6 +898,7 @@ class TaskFormActivity : AppCompatActivity() {
         timeTvView = timeTv
         refreshTime()
         jadwalBox.addView(timeBox)
+        jadwalBox.addView(makeConflictHint())
 
         // Pengingat: label penuh + Kustom (mockup)
         val remLabel = label("--PENGINGAT")
@@ -1112,7 +1219,7 @@ class TaskFormActivity : AppCompatActivity() {
                             if (!past) setOnClickListener {
                                 if (ms in repeatSelectedDates) repeatSelectedDates.remove(ms)
                                 else repeatSelectedDates.add(ms)
-                                refreshSelGrid(); refreshRepSummary()
+                                refreshSelGrid(); refreshRepSummary(); refreshConflictHint()
                             }
                         }
                         row.addView(cell); day++
@@ -1360,6 +1467,9 @@ class TaskFormActivity : AppCompatActivity() {
         }
         root.addView(btnAddSub)
 
+        root.addView(makeConflictHint())
+        refreshConflictHint()
+
         // Simpan: tombol hijau penuh "$ Tambah Task" / "$ Update Task" (mockup)
         val btnSave = TextView(this).apply {
             text = if (editingTask == null) "$ Tambah Task" else "$ Update Task"
@@ -1378,6 +1488,25 @@ class TaskFormActivity : AppCompatActivity() {
                     android.widget.Toast.makeText(this@TaskFormActivity,
                         "ERR: judul task belum diisi", android.widget.Toast.LENGTH_SHORT).show()
                     etTitle.requestFocus()
+                    return@setOnClickListener
+                }
+                // Tabrakan jadwal dicek DULUAN, sebelum guard prioritas:
+                // dialog WARNING, ganti jam (balik ke --WAKTU + picker,
+                // belum tersimpan) atau tetap simpan (alarm ganda).
+                val conflicts = currentConflicts()
+                refreshConflictHint()
+                if (conflicts.isNotEmpty() && !conflictBypass) {
+                    val saveBtn = it
+                    showConflictDialog(conflicts,
+                        onChangeTime = {
+                            waktuLabelView?.let { v -> scrollTo(v) }
+                            timeBoxView?.performClick()
+                        },
+                        onKeep = {
+                            conflictBypass = true
+                            guardWarned = true
+                            saveBtn.performClick()
+                        })
                     return@setOnClickListener
                 }
                 // Guard buru-buru: task baru, prioritas/jam belum disentuh ->

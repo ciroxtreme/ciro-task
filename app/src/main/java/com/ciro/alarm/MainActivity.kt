@@ -66,6 +66,7 @@ import com.ciro.alarm.data.TaskItem
 import com.ciro.alarm.data.TaskRepository
 import com.ciro.alarm.data.TerminalThemeMode
 import com.ciro.alarm.data.deleteCategory
+import com.ciro.alarm.data.scheduleConflicts
 import com.ciro.alarm.sync.BackupManager
 import com.ciro.alarm.ui.DashedTagSpan
 import com.ciro.alarm.ui.FlowLayout
@@ -640,6 +641,69 @@ class MainActivity : AppCompatActivity() {
         val section: String, val action: () -> Unit
     )
 
+    /** Dialog WARNING tabrakan jadwal (menu [TGL]): ganti jam / tetap simpan. */
+    private fun showScheduleConflictDialog(
+        conflicts: List<Pair<TaskItem, Long>>,
+        hour: Int,
+        minute: Int,
+        onChangeTime: () -> Unit,
+        onKeep: () -> Unit
+    ) {
+        val idLocale = Locale("id", "ID")
+        val jam = String.format(idLocale, "%02d:%02d", hour, minute)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.amber, dp(2), 12f)
+        }
+        container.addView(TextView(this).apply {
+            text = "$ WARNING --tabrakan-jadwal"
+            TerminalTheme.styleText(this, palette.amber, 13f, true)
+        })
+        conflicts.forEach { (t, day) ->
+            container.addView(TextView(this).apply {
+                text = "[" + t.categoryCode + "] " + t.title + " — " +
+                    SimpleDateFormat("d MMM", idLocale).format(Date(day)) + " " + jam
+                setPadding(0, dp(6), 0, 0)
+                TerminalTheme.styleText(this, palette.fg, 11.5f, true)
+            })
+        }
+        container.addView(TextView(this).apply {
+            text = "// " + (conflicts.size + 1) + " alarm bunyi barengan di " + jam +
+                " — alarm ganda"
+            setPadding(0, dp(8), 0, 0)
+            TerminalTheme.styleText(this, palette.fgMuted, 10.5f, false)
+        })
+        val dialog = AlertDialog.Builder(this).setView(container).create()
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(14), 0, 0)
+        }
+        btnRow.addView(TextView(this).apply {
+            text = "$ ganti jam"
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(10))
+            isClickable = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { rightMargin = dp(8) }
+            TerminalTheme.styleText(this, palette.amber, 12f, true)
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.amber, dp(1))
+            setOnClickListener { dialog.dismiss(); onChangeTime() }
+        })
+        btnRow.addView(TextView(this).apply {
+            text = "$ tetap simpan"
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(10))
+            isClickable = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            TerminalTheme.styleText(this, palette.onAccent, 12f, true)
+            TerminalTheme.applySharpBorder(this, palette.accent, palette.accent)
+            setOnClickListener { dialog.dismiss(); onKeep() }
+        })
+        container.addView(btnRow)
+        dialog.show()
+    }
+
     private fun showDateMenu(task0: TaskItem) {
         val task = repo.getTasks().firstOrNull { it.id == task0.id } ?: task0
         val idLocale = Locale("id", "ID")
@@ -730,6 +794,16 @@ class MainActivity : AppCompatActivity() {
             toastInfo(msg)
             dialog.dismiss()
         }
+        // Tabrakan jadwal: sebelum tanggal/jam baru diterapkan, kalau ada
+        // task lain di hari+jam yang sama, WARNING dulu — ganti jam balik
+        // ke menu (belum berubah), tetap simpan lanjut dengan alarm ganda.
+        fun confirmConflict(day: Long, hour: Int, minute: Int, apply: () -> Unit) {
+            val conflicts = scheduleConflicts(
+                repo.getTasks(), listOf(day), hour, minute, task.id)
+            if (conflicts.isEmpty()) apply()
+            else showScheduleConflictDialog(conflicts, hour, minute,
+                onChangeTime = { }, onKeep = apply)
+        }
         fun dayAt(offsetDays: Int): Long = Calendar.getInstance().apply {
             timeInMillis = startOfDay(System.currentTimeMillis())
             add(Calendar.DAY_OF_YEAR, offsetDays)
@@ -742,14 +816,16 @@ class MainActivity : AppCompatActivity() {
                 (task.repeatSelectedDates.map { startOfDay(it) }.filter { it != old } + day)
                     .distinct().sorted()
             } else task.repeatSelectedDates
-            closeApply(
-                task.copy(
-                    dateMillis = day, timeHour = hour, timeMinute = minute,
-                    repeatSelectedDates = selected,
-                    reminderEnabled = task.reminderMinutes >= 0,
-                    snoozeUntilMillis = 0L
-                ), msg
-            )
+            confirmConflict(day, hour, minute) {
+                closeApply(
+                    task.copy(
+                        dateMillis = day, timeHour = hour, timeMinute = minute,
+                        repeatSelectedDates = selected,
+                        reminderEnabled = task.reminderMinutes >= 0,
+                        snoozeUntilMillis = 0L
+                    ), msg
+                )
+            }
         }
         fun clearDate() = closeApply(
             task.copy(
@@ -765,16 +841,19 @@ class MainActivity : AppCompatActivity() {
                 toastInfo("tidak ada kejadian berikutnya")
                 return
             }
-            closeApply(
-                task.copy(
-                    dateMillis = next, snoozeUntilMillis = 0L,
-                    subtasks = task.subtasks.map { it.copy(isDone = false) }
-                ),
-                "dilewati ke " + SimpleDateFormat("EEE, d MMM", idLocale).format(Date(next))
-            )
+            confirmConflict(next, task.timeHour, task.timeMinute) {
+                closeApply(
+                    task.copy(
+                        dateMillis = next, snoozeUntilMillis = 0L,
+                        subtasks = task.subtasks.map { it.copy(isDone = false) }
+                    ),
+                    "dilewati ke " + SimpleDateFormat("EEE, d MMM", idLocale).format(Date(next))
+                )
+            }
         }
         fun setRepeat(unit: RepeatUnit, days: List<Int>, msg: String) {
             val dueDay = if (task.dateMillis > 0) startOfDay(task.dateMillis) else dayAt(0)
+            confirmConflict(dueDay, task.timeHour, task.timeMinute) {
             closeApply(
                 task.copy(
                     dateMillis = dueDay,
@@ -788,6 +867,7 @@ class MainActivity : AppCompatActivity() {
                     repeatSelectedDates = emptyList(), snoozeUntilMillis = 0L
                 ), msg
             )
+            }
         }
         fun snooze(minutes: Int, msg: String) {
             AlarmScheduler.snooze(this, task, minutes.coerceAtLeast(1))
