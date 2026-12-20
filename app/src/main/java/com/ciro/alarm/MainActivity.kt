@@ -2050,13 +2050,47 @@ class MainActivity : AppCompatActivity() {
     private data class CalOcc(val task: TaskItem, val day: Long, val isCurrent: Boolean)
 
     /** Semua kejadian pengulangan di rentang hari, urut tanggal lalu jam. */
-    private fun calOccurrences(fromDay: Long, toDay: Long): List<CalOcc> =
+    private fun calOccurrencesRaw(fromDay: Long, toDay: Long): List<CalOcc> =
         repo.getTasks().flatMap { t ->
             t.occurrencesBetween(fromDay, toDay).map { day ->
                 CalOcc(t, day, day == startOfDay(t.dateMillis))
             }
         }.sortedWith(compareBy({ it.day }, { it.task.timeHour < 0 },
             { it.task.timeHour }, { it.task.timeMinute }, { it.task.title }))
+
+    /** Toggle ⋮ di bar $ now: task selesai ditampilkan/disembunyikan di
+     *  semua mode Kalender (grid, titik, blok, daftar, hitungan [n]).
+     *  Kejadian berikutnya dari seri berulang bukan task selesai, tetap tampil. */
+    private fun calShowCompleted(): Boolean =
+        settingsPrefs().getBoolean("cal_show_completed", true)
+
+    private fun calOccurrences(fromDay: Long, toDay: Long): List<CalOcc> {
+        val all = calOccurrencesRaw(fromDay, toDay)
+        return if (calShowCompleted()) all
+        else all.filter { !(it.isCurrent && it.task.isDone) }
+    }
+
+    private fun calHiddenDoneCount(fromDay: Long, toDay: Long): Int =
+        if (calShowCompleted()) 0
+        else calOccurrencesRaw(fromDay, toDay).count { it.isCurrent && it.task.isDone }
+
+    /** Menu ⋮ "$ tampilan --kalender": satu toggle task selesai. */
+    private fun showCalViewMenu() {
+        val show = calShowCompleted()
+        val label = (if (show) "[x] " else "[ ] ") +
+            "Tampilkan task selesai " + if (show) "ON" else "OFF"
+        AlertDialog.Builder(this)
+            .setTitle("\$ tampilan --kalender")
+            .setItems(arrayOf(label)) { _, _ ->
+                settingsPrefs().edit().putBoolean("cal_show_completed", !show).apply()
+                toastInfo(
+                    if (show) "[ ] task selesai disembunyikan"
+                    else "[x] task selesai ditampilkan"
+                )
+                renderPage()
+            }
+            .show()
+    }
 
     private fun calMonthRange(): Pair<Long, Long> {
         val first = Calendar.getInstance().apply {
@@ -2248,8 +2282,24 @@ class MainActivity : AppCompatActivity() {
             })
             addView(TextView(this@MainActivity).apply {
                 text = "↩ hari ini"
-                setPadding(0, dp(9), dp(10), dp(9))
+                setPadding(0, dp(9), dp(2), dp(9))
                 TerminalTheme.styleText(this, palette.fgMuted, 11f, false)
+            })
+            // ⋮ di samping "hari ini": menu tampil/sembunyi task selesai.
+            // Amber bertitik saat task selesai sedang disembunyikan.
+            val showDone = calShowCompleted()
+            addView(TextView(this@MainActivity).apply {
+                text = if (showDone) "⋮" else "⋮•"
+                contentDescription = "Tampilan kalender"
+                gravity = Gravity.CENTER
+                minWidth = dp(36)
+                setPadding(dp(4), dp(9), dp(8), dp(9))
+                isClickable = true
+                isFocusable = true
+                TerminalTheme.styleText(
+                    this, if (showDone) palette.fgMuted else palette.amber, 15f, true
+                )
+                setOnClickListener { showCalViewMenu() }
             })
         })
         box.addView(calModeSelector())
@@ -2393,7 +2443,11 @@ class MainActivity : AppCompatActivity() {
             monthTasks.size
         ))
         if (monthTasks.isEmpty()) {
-            wrap.addView(calIdleBox("0 tasks di bulan ini. idle."))
+            val hidden = calHiddenDoneCount(mFrom, mTo)
+            wrap.addView(calIdleBox(
+                if (hidden > 0) "$hidden task selesai disembunyikan. idle."
+                else "0 tasks di bulan ini. idle."
+            ))
         } else {
             monthTasks.groupBy { it.day }.forEach { (day, list) ->
                 wrap.addView(TextView(this).apply {
@@ -2939,7 +2993,11 @@ class MainActivity : AppCompatActivity() {
         val idLocale = Locale("id", "ID")
         val list = calOccurrences(day, day)
         if (list.isEmpty()) {
-            wrap.addView(calIdleBox("0 tasks di tanggal ini. idle."))
+            val hidden = calHiddenDoneCount(day, day)
+            wrap.addView(calIdleBox(
+                if (hidden > 0) "$hidden task selesai disembunyikan. idle."
+                else "0 tasks di tanggal ini. idle."
+            ))
         } else list.forEach { wrap.addView(calTaskRow(it.task, compact = true, isCurrent = it.isCurrent)) }
         return wrap
     }
