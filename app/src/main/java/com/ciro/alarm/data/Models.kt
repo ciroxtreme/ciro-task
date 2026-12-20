@@ -366,6 +366,13 @@ data class TaskItem(
             repeatUnit == RepeatUnit.DAY && repeatInterval == 1 &&
                 repeatDays.isNotEmpty() ->
                 "Setiap " + repeatDays.sorted().joinToString(",") { dayNames[it] ?: "" }
+            // Kustom mingguan berhari: "setiap sen,sel,rab,kam"
+            // (bukan "Setiap Minggu Pada Sen,Sel,Rab,Kam").
+            repeatUnit == RepeatUnit.WEEK && repeatInterval == 1 &&
+                repeatDays.isNotEmpty() ->
+                "setiap " + repeatDays.sorted().joinToString(",") {
+                    (dayNames[it] ?: "").lowercase()
+                }
             repeatInterval == 1 -> "Setiap $unit"
             else -> "Setiap $repeatInterval $unit"
         }
@@ -373,6 +380,8 @@ data class TaskItem(
             repeatBasis == RepeatBasis.COMPLETION_DATE ->
                 " Setelah Selesai" + if (repeatSkipWeekend) " · Lewati Akhir Pekan" else ""
             repeatUnit == RepeatUnit.DAY && repeatInterval == 1 &&
+                repeatDays.isNotEmpty() -> ""
+            repeatUnit == RepeatUnit.WEEK && repeatInterval == 1 &&
                 repeatDays.isNotEmpty() -> ""
             repeatUnit == RepeatUnit.DAY && repeatDays.isNotEmpty() ->
                 " · " + repeatDays.sorted().joinToString(",") { dayNames[it] ?: "" }
