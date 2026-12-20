@@ -2645,11 +2645,12 @@ class MainActivity : AppCompatActivity() {
 
     /** Baris list: jam persis di kiri (merah + "terlewat" di bawahnya kalau lewat),
      *  [x], chip, judul, edit ›. Tanpa meta kategori/tanggal.
-     *  Kartu tanggal terpilih (Bulan/Daftar) dan "Tanpa Jam" Harian menampilkan
-     *  baris bersyarat persis mockup, urut: #tag + pin, ↻ ulangi (+ durasi),
-     *  ⏰ pengingat, catatan //, subtask — baris kosong tidak ditampilkan.
-     *  compact = daftar SEMUA TASK: hanya jam, [ ], chip, judul (tanpa edit ›
-     *  dan tanpa baris bersyarat). Label/warna mengikuti kartu halaman Task. */
+     *  "Tanpa Jam" Harian menampilkan baris bersyarat persis mockup, urut:
+     *  #tag + pin, ↻ ulangi (+ durasi), ⏰ pengingat, catatan //, subtask —
+     *  baris kosong tidak ditampilkan.
+     *  compact = daftar tanggal terpilih (Bulan/Daftar) dan SEMUA TASK: hanya
+     *  jam, [ ], chip, judul (tanpa edit › dan tanpa baris bersyarat seperti
+     *  tepat waktu/pin/ulangi) biar bersih. Label/warna mengikuti kartu Task. */
     private fun calTaskRow(t: TaskItem, compact: Boolean = false, isCurrent: Boolean = true): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2859,7 +2860,7 @@ class MainActivity : AppCompatActivity() {
         val list = calOccurrences(day, day)
         if (list.isEmpty()) {
             wrap.addView(calIdleBox("0 tasks di tanggal ini. idle."))
-        } else list.forEach { wrap.addView(calTaskRow(it.task, isCurrent = it.isCurrent)) }
+        } else list.forEach { wrap.addView(calTaskRow(it.task, compact = true, isCurrent = it.isCurrent)) }
         return wrap
     }
 
