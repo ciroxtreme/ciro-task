@@ -193,9 +193,13 @@ class RotatingBorderDrawable(
  * - geser kanan penuh (>55% lebar) = auto selesai
  * - geser kiri penuh = hapus (undo di Snackbar pemanggil)
  * - geser separuh = berhenti terbuka, muncul tombol sesuai slot Profil
- *   (kanan 2 slot, kiri 3 slot; default kanan selesai+tanggal,
- *    kiri wontdo+pin+hapus; slot kosong disembunyikan)
- * - tap kartu = edit, tap [ ] = selesai, tap subtask = toggle subtask
+ *   (seimbang 3 lawan 3; default geser kanan = edit+selesai+tanggal
+ *    [menu di kiri, edit paling kiri], geser kiri = wontdo+pin+hapus
+ *    [menu di kanan]; slot kosong disembunyikan)
+ * - tap kartu = BUKAN edit lagi: muncul 2 kotak floating kecil nempel
+ *   kartu (catatan + subtask, isinya menyesuaikan ada/belum ada),
+ *   tap lagi = floating tutup. Edit lewat menu geser.
+ * - tap [ ] = selesai, tap subtask = toggle subtask
  * - tahan lama kartu = border aksen hijau selama jari menempel (mockup),
  *   lepas/geser/scroll = border kembali biasa; lepas setelah tahan-lama
  *   tidak membuka edit
@@ -213,6 +217,14 @@ class TaskAdapter(
     private val onPin: (TaskItem) -> Unit,
     private val onWontDo: (TaskItem) -> Unit,
     private val onHeaderClick: (String) -> Unit = {},
+    // Floating catatan/subtask: tap kartu menoggle-nya, tap kotaknya
+    // membuka halaman detail terpisah (catatan saja / subtask saja).
+    private val onOpenNote: (TaskItem) -> Unit = {},
+    private val onOpenSubtask: (TaskItem) -> Unit = {},
+    // Id task yang floating-nya terbuka disimpan pemanggil supaya
+    // balik dari halaman detail floating nongol lagi di kartu yang sama.
+    initialFloatingTaskId: String? = null,
+    private val onFloatingChanged: (String?) -> Unit = {},
     // Jam task terdekat tiba selagi daftar terbuka: pemanggil me-refresh
     // baris supaya border pindah ke task mendatang berikutnya dan tanda
     // terlewat muncul, bukan tulisan "sebentar lagi" selamanya.
@@ -222,6 +234,22 @@ class TaskAdapter(
     // Chip kategori yang sedang dibuka jadi nama penuh (PRI -> PRIBADI),
     // per task; klik lagi kembali ke singkatan 3 huruf pertama nama.
     private val expandedCatTaskIds = mutableSetOf<String>()
+
+    // Task yang floating catatan/subtask-nya sedang terbuka (satu saja).
+    private var floatingTaskId: String? = initialFloatingTaskId
+
+    /** Tap kartu: floating buka/tutup (bukan edit). Task pinned tampil
+     *  dobel (Ditandai + seksi tanggal): kedua barisnya ikut berubah. */
+    private fun toggleFloating(item: TaskItem) {
+        val oldId = floatingTaskId
+        floatingTaskId = if (floatingTaskId == item.id) null else item.id
+        onFloatingChanged(floatingTaskId)
+        rows.forEachIndexed { i, row ->
+            if (row is TaskRow.Task && (row.item.id == oldId || row.item.id == floatingTaskId)) {
+                notifyItemChanged(i)
+            }
+        }
+    }
 
     fun update(newRows: List<TaskRow>, newPalette: TerminalPalette) {
         rows = newRows
@@ -281,7 +309,7 @@ class TaskAdapter(
      *  Saat isi kartu memudar jadi tulisan hitung mundur, klik mereka
      *  dimatikan: yang tidak terlihat tidak boleh bisa kepencet
      *  (mis. [ ] tak terlihat malah menyelesaikan task). Sentuhan
-     *  tembus ke kartu, jadi tap tetap membuka edit seperti biasa. */
+     *  tembus ke kartu, jadi tap tetap menoggle floating seperti biasa. */
     private fun setContentClickable(h: TaskVH, clickable: Boolean) {
         h.checkTv.isClickable = clickable
         h.catTv.isClickable = clickable
@@ -375,7 +403,7 @@ class TaskAdapter(
                 }
                 h.countdownTv.alpha = countdownAlpha
                 // Ikuti kartu saat digeser biar tulisan tidak melayang di tempat.
-                h.countdownTv.translationX = h.card.translationX
+                h.countdownTv.translationX = h.cardWrap.translationX
                 content.forEach { it.alpha = 1f - countdownAlpha }
                 // Isi yang sudah hampir hilang tidak boleh bisa diklik.
                 val clickable = countdownAlpha < 0.5f
@@ -401,7 +429,16 @@ class TaskAdapter(
 
     class TaskVH(
         val frame: FrameLayout,
+        val cardWrap: LinearLayout,
         val card: LinearLayout,
+        val floatingRow: LinearLayout,
+        val noteBox: LinearLayout,
+        val noteTitleTv: TextView,
+        val noteSubTv: TextView,
+        val subBox: LinearLayout,
+        val subTitleTv: TextView,
+        val subSubTv: TextView,
+        val subProgress: LinearLayout,
         val leftActions: LinearLayout,
         val rightActions: LinearLayout,
         val checkTv: TextView,
@@ -466,6 +503,7 @@ class TaskAdapter(
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START
             )
+            addView(actionBtn("[EDIT]"))
             addView(actionBtn("[x]\nSELESAI"))
             addView(actionBtn("[ ]\nTANGGAL"))
         }
@@ -527,8 +565,55 @@ class TaskAdapter(
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(ctx, 8), dp(ctx, 7), dp(ctx, 8), dp(ctx, 7))
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap)
             addView(checkTv); addView(catTv); addView(main); addView(side)
+        }
+        // Dua kotak floating kecil nempel di bawah kartu (catatan +
+        // subtask), muncul saat kartu diketuk. Isinya diisi di bind:
+        // sudah ada = cuplikan/progres + "buka", belum ada = dashed
+        // "+ add note" / "+ add subtask".
+        fun floatingBox(): Triple<LinearLayout, TextView, TextView> {
+            val title = TextView(ctx)
+            val sub = TextView(ctx).apply {
+                setPadding(0, dp(ctx, 3), 0, 0)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            val box = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(ctx, 8), dp(ctx, 7), dp(ctx, 8), dp(ctx, 7))
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(0, wrap, 1f)
+                addView(title); addView(sub)
+            }
+            return Triple(box, title, sub)
+        }
+        val (noteBox, noteTitleTv, noteSubTv) = floatingBox()
+        val (subBox, subTitleTv, subSubTv) = floatingBox()
+        (subBox.layoutParams as LinearLayout.LayoutParams).marginStart = dp(ctx, 6)
+        val subProgress = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 4)
+            ).apply { topMargin = dp(ctx, 5) }
+            addView(View(ctx), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0f))
+            addView(View(ctx), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        }
+        subBox.addView(subProgress)
+        val floatingRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, wrap
+            ).apply { topMargin = dp(ctx, 5) }
+            addView(noteBox); addView(subBox)
+        }
+        // Kartu + floating bergerak bareng saat digeser.
+        val cardWrap = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap)
+            addView(card); addView(floatingRow)
         }
         // Tulisan gede hitung mundur task terdekat: overlay di atas kartu,
         // tidak clickable (sentuhan tembus ke kartu), awalnya sembunyi.
@@ -545,10 +630,12 @@ class TaskAdapter(
         val frame = FrameLayout(ctx).apply {
             layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap)
                 .apply { setMargins(0, 0, 0, dp(ctx, 5)) }
-            addView(leftActions); addView(rightActions); addView(card); addView(countdownTv)
+            addView(leftActions); addView(rightActions); addView(cardWrap); addView(countdownTv)
         }
         return TaskVH(
-            frame, card, leftActions, rightActions, checkTv, catTv, titleTv,
+            frame, cardWrap, card, floatingRow, noteBox, noteTitleTv, noteSubTv,
+            subBox, subTitleTv, subSubTv, subProgress,
+            leftActions, rightActions, checkTv, catTv, titleTv,
             prioTv, pinTv, metaTv, meta2Tv, repeatTv, reminderTv,
             noteTv, subsWrap, subsLine, subsBox, main, side, countdownTv
         )
@@ -587,7 +674,7 @@ class TaskAdapter(
         clearLongPressHighlight(h)
         stopNearestAnimation(h)
         h.boundTaskId = item.id
-        h.card.translationX = 0f
+        h.cardWrap.translationX = 0f
         h.leftActions.visibility = View.INVISIBLE
         h.rightActions.visibility = View.INVISIBLE
         TerminalTheme.applySharpBorder(h.card, palette.surface, palette.border, dp(ctx, 1))
@@ -631,7 +718,7 @@ class TaskAdapter(
         // Kolom kanan: simbol prioritas (!!! merah = tinggi, !! oren =
         // sedang, ! abu = rendah, tanpa tanda = tanpa prioritas), lalu
         // pin di bawahnya (posisi bekas "loop"; "edit" sudah dihapus,
-        // ketuk kartu tetap membuka edit).
+        // ketuk kartu membuka floating, edit lewat menu geser).
         h.prioTv.visibility = if (item.priority > 0) View.VISIBLE else View.GONE
         h.prioTv.text = when (item.priority) { 3 -> "!!!"; 2 -> "!!"; 1 -> "!"; else -> "" }
         h.prioTv.contentDescription = when (item.priority) {
@@ -777,16 +864,94 @@ class TaskAdapter(
         }
         h.subsWrap.visibility = if (item.subtasks.isEmpty()) View.GONE else View.VISIBLE
 
+        // Floating catatan + subtask (tap kartu): isinya cerdas
+        // menyesuaikan. Catatan ada = cuplikan + "buka", belum ada =
+        // dashed "+ add note". Subtask ada = progres x/y + bar,
+        // belum ada = dashed "+ add subtask". Tap kotak membuka
+        // halaman detail TERPISAH (catatan saja / subtask saja).
+        val floatingOpen = floatingTaskId == item.id
+        h.floatingRow.visibility = if (floatingOpen) View.VISIBLE else View.GONE
+        if (floatingOpen) {
+            fun dashedBox(view: View, fill: Int, stroke: Int) {
+                view.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = 4f * ctx.resources.displayMetrics.density
+                    setColor(fill)
+                    setStroke(
+                        dp(ctx, 1), stroke,
+                        5f * ctx.resources.displayMetrics.density,
+                        4f * ctx.resources.displayMetrics.density
+                    )
+                }
+            }
+            val hasNote = item.notes.isNotBlank()
+            h.noteTitleTv.text = if (hasNote) "catatan  buka ›" else "+ add note"
+            TerminalTheme.styleText(
+                h.noteTitleTv, if (hasNote) palette.accent else palette.fgMuted, 11f, true
+            )
+            h.noteSubTv.text = if (hasNote) item.notes.trim() else "belum ada catatan"
+            TerminalTheme.styleText(h.noteSubTv, palette.fgMuted, 10.5f, false)
+            if (hasNote) TerminalTheme.applySharpBorder(
+                h.noteBox, palette.surfaceAlt, palette.accent, dp(ctx, 1)
+            ) else dashedBox(h.noteBox, palette.surface, palette.fgMuted)
+            h.noteBox.contentDescription =
+                if (hasNote) "Buka catatan" else "Tambah catatan"
+            h.noteBox.setOnClickListener { onOpenNote(item) }
+
+            val subTotal = item.subtasks.size
+            val subDone = item.subtasks.count { it.isDone }
+            h.subTitleTv.text =
+                if (subTotal > 0) "subtask $subDone/$subTotal  buka ›" else "+ add subtask"
+            TerminalTheme.styleText(
+                h.subTitleTv, if (subTotal > 0) palette.amber else palette.fgMuted, 11f, true
+            )
+            h.subSubTv.text = if (subTotal > 0)
+                if (subDone == subTotal) "semua selesai" else "${subTotal - subDone} belum selesai"
+            else "belum ada subtask"
+            TerminalTheme.styleText(h.subSubTv, palette.fgMuted, 10.5f, false)
+            if (subTotal > 0) TerminalTheme.applySharpBorder(
+                h.subBox, palette.surfaceAlt, palette.amber, dp(ctx, 1)
+            ) else dashedBox(h.subBox, palette.surface, palette.fgMuted)
+            h.subProgress.visibility = if (subTotal > 0) View.VISIBLE else View.GONE
+            if (subTotal > 0) {
+                val donePart = h.subProgress.getChildAt(0)
+                val restPart = h.subProgress.getChildAt(1)
+                donePart.setBackgroundColor(palette.amber)
+                restPart.setBackgroundColor(palette.border)
+                (donePart.layoutParams as LinearLayout.LayoutParams).weight =
+                    subDone.toFloat()
+                (restPart.layoutParams as LinearLayout.LayoutParams).weight =
+                    (subTotal - subDone).toFloat()
+                h.subProgress.requestLayout()
+            }
+            h.subBox.contentDescription =
+                if (subTotal > 0) "Buka subtask" else "Tambah subtask"
+            h.subBox.setOnClickListener { onOpenSubtask(item) }
+        }
+
         // Tombol aksi separuh-geser mengikuti slot di Profil (aksi --geser),
-        // tersimpan di prefs ciro_task_settings sebagai swipe_right_0..1 dan
-        // swipe_left_0..2. Slot "none" disembunyikan. Label/warna persis mockup
-        // (.sw-act-* dan SWIPE_ACT). Geser penuh tetap selesai/hapus.
+        // tersimpan di prefs ciro_task_settings sebagai swipe_right_0..2 dan
+        // swipe_left_0..2 (seimbang 3 lawan 3). Slot "none" disembunyikan.
+        // Label/warna persis mockup (.sw-act-* dan SWIPE_ACT).
+        // Geser penuh tetap selesai/hapus.
         val swipePrefs = ctx.getSharedPreferences("ciro_task_settings", android.content.Context.MODE_PRIVATE)
         fun swipeSlot(side: String, index: Int, default: String): String =
-            swipePrefs.getString("swipe_${side}_$index", default) ?: default
+            (swipePrefs.getString("swipe_${side}_$index", default) ?: default).lowercase()
+        // Migrasi default lama geser kanan (selesai+tanggal, 2 slot) ke
+        // default baru 3 slot: edit paling kiri, lalu selesai, tanggal.
+        fun rightSwipeSlots(): List<String> {
+            val slots = listOf(
+                swipeSlot("right", 0, "edit"),
+                swipeSlot("right", 1, "selesai"),
+                swipeSlot("right", 2, "tanggal")
+            )
+            return if (slots == listOf("selesai", "tanggal", "tanggal"))
+                listOf("edit", "selesai", "tanggal") else slots
+        }
         fun runSwipeAction(action: String) {
             closeCard(h)
             when (action) {
+                "edit" -> onEditClick(item)
                 "selesai" -> onSwipeComplete(item)
                 // [TGL] bukan edit full: popup grid tanggal ala TickTick.
                 "tanggal" -> onDateClick(item)
@@ -806,6 +971,7 @@ class TaskAdapter(
                 }
                 tv.visibility = View.VISIBLE
                 val (label, bg, fg) = when (action) {
+                    "edit" -> Triple("[EDIT]\nEdit", 0xFFB967FF.toInt(), 0xFF160A24.toInt())
                     "selesai" -> Triple("[x]\nSelesai", 0xFF22C55E.toInt(), 0xFF04150A.toInt())
                     "tanggal" -> Triple("[TGL]\nTanggal", 0xFFFFB000.toInt(), 0xFF191200.toInt())
                     "pin" -> Triple("📌\nPin", 0xFFFF8C42.toInt(), 0xFF1F0E00.toInt())
@@ -819,10 +985,7 @@ class TaskAdapter(
                 tv.setOnLongClickListener(null)
             }
         }
-        configureSwipeActions(
-            h.leftActions,
-            listOf(swipeSlot("right", 0, "selesai"), swipeSlot("right", 1, "tanggal"))
-        )
+        configureSwipeActions(h.leftActions, rightSwipeSlots())
         configureSwipeActions(
             h.rightActions,
             listOf(
@@ -846,7 +1009,7 @@ class TaskAdapter(
     }
 
     private fun closeCard(h: TaskVH) {
-        h.card.animate().translationX(0f).setDuration(160).start()
+        h.cardWrap.animate().translationX(0f).setDuration(160).start()
         h.leftActions.visibility = View.INVISIBLE
         h.rightActions.visibility = View.INVISIBLE
     }
@@ -922,8 +1085,8 @@ class TaskAdapter(
         for (i in 0 until h.subsBox.childCount) observeChildLongPress(h.subsBox.getChildAt(i))
 
         fun restoreCardPosition() {
-            h.card.animate().cancel()
-            h.card.translationX = startTx
+            h.cardWrap.animate().cancel()
+            h.cardWrap.translationX = startTx
             h.leftActions.visibility = if (startTx > 4) View.VISIBLE else View.INVISIBLE
             h.rightActions.visibility = if (startTx < -4) View.VISIBLE else View.INVISIBLE
         }
@@ -935,7 +1098,7 @@ class TaskAdapter(
                     downX = e.rawX
                     downY = e.rawY
                     downTime = e.eventTime
-                    startTx = h.card.translationX
+                    startTx = h.cardWrap.translationX
                     dragging = false
                     verticalScroll = false
                     movedBeyondSlop = false
@@ -973,7 +1136,7 @@ class TaskAdapter(
                     }
                     if (dragging) {
                         val tx = (startTx + dx).coerceIn(-v.width.toFloat(), v.width.toFloat())
-                        h.card.translationX = tx
+                        h.cardWrap.translationX = tx
                         h.leftActions.visibility = if (tx > 4) View.VISIBLE else View.INVISIBLE
                         h.rightActions.visibility = if (tx < -4) View.VISIBLE else View.INVISIBLE
                     }
@@ -987,29 +1150,32 @@ class TaskAdapter(
                     val cleanTap = !dragging && !verticalScroll && !movedBeyondSlop &&
                         abs(dx) <= touchSlop && abs(dy) <= touchSlop &&
                         e.eventTime - downTime <= ViewConfiguration.getLongPressTimeout()
-                    val tx = h.card.translationX
+                    val tx = h.cardWrap.translationX
                     val w = v.width.toFloat().coerceAtLeast(1f)
                     when {
                         cleanTap -> {
-                            if (abs(startTx) > 4f) closeCard(h) else onEditClick(item)
+                            // Tap kartu bukan edit lagi: floating
+                            // catatan/subtask buka-tutup. Kalau menu
+                            // geser lagi terbuka, tap menutupnya dulu.
+                            if (abs(startTx) > 4f) closeCard(h) else toggleFloating(item)
                         }
                         !dragging -> restoreCardPosition()
                         tx > w * 0.55f -> {
-                            h.card.animate().translationX(w).setDuration(160)
+                            h.cardWrap.animate().translationX(w).setDuration(160)
                                 .withEndAction { onSwipeComplete(item) }.start()
                         }
                         tx < -w * 0.55f -> {
-                            h.card.animate().translationX(-w).setDuration(160)
+                            h.cardWrap.animate().translationX(-w).setDuration(160)
                                 .withEndAction { onSwipeDelete(item) }.start()
                         }
                         tx > dp(v.context, 48) -> {
                             val openPx = visibleSwipeWidth(h.leftActions, v.context)
-                            if (openPx > 0) h.card.animate().translationX(openPx.toFloat()).setDuration(160).start()
+                            if (openPx > 0) h.cardWrap.animate().translationX(openPx.toFloat()).setDuration(160).start()
                             else closeCard(h)
                         }
                         tx < -dp(v.context, 48) -> {
                             val openPx = visibleSwipeWidth(h.rightActions, v.context)
-                            if (openPx > 0) h.card.animate().translationX(-openPx.toFloat()).setDuration(160).start()
+                            if (openPx > 0) h.cardWrap.animate().translationX(-openPx.toFloat()).setDuration(160).start()
                             else closeCard(h)
                         }
                         else -> closeCard(h)
@@ -1021,7 +1187,7 @@ class TaskAdapter(
                     pressActive = false
                     clearLongPressHighlight(h)
                     // Parent mengambil alih untuk scroll (atau sistem membatalkan
-                    // gesture). Cancel bukan tap: jangan buka edit/aksi apa pun.
+                    // gesture). Cancel bukan tap: jangan buka floating/aksi apa pun.
                     if (!verticalScroll) restoreCardPosition()
                     dragging = false
                     verticalScroll = false

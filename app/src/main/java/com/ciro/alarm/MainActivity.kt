@@ -71,6 +71,7 @@ import com.ciro.alarm.sync.BackupManager
 import com.ciro.alarm.ui.DashedTagSpan
 import com.ciro.alarm.ui.FlowLayout
 import com.ciro.alarm.ui.TaskAdapter
+import com.ciro.alarm.ui.TaskDetailActivity
 import com.ciro.alarm.ui.TaskFormActivity
 import com.ciro.alarm.ui.TaskRow
 import com.ciro.alarm.ui.TerminalPalette
@@ -120,6 +121,9 @@ class MainActivity : AppCompatActivity() {
 
     // views halaman Tasks (dibuat ulang tiap renderPage)
     private var adapter: TaskAdapter? = null
+    // Task yang floating catatan/subtask-nya terbuka; disimpan di sini
+    // supaya balik dari halaman detail floating nongol lagi.
+    private var floatingTaskId: String? = null
     private var chipRow: LinearLayout? = null
 
     private val pages = listOf("Tasks", "Kalender", "Matriks", "Stats", "Profil")
@@ -568,6 +572,23 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, TaskFormActivity::class.java).putExtra("task_id", t.id))
             },
             onDateClick = { t -> showDateMenu(t) },
+            // Floating catatan/subtask: halaman detail TERPISAH.
+            onOpenNote = { t ->
+                startActivity(
+                    Intent(this, TaskDetailActivity::class.java)
+                        .putExtra(TaskDetailActivity.EXTRA_TASK_ID, t.id)
+                        .putExtra(TaskDetailActivity.EXTRA_MODE, TaskDetailActivity.MODE_NOTE)
+                )
+            },
+            onOpenSubtask = { t ->
+                startActivity(
+                    Intent(this, TaskDetailActivity::class.java)
+                        .putExtra(TaskDetailActivity.EXTRA_TASK_ID, t.id)
+                        .putExtra(TaskDetailActivity.EXTRA_MODE, TaskDetailActivity.MODE_SUBTASK)
+                )
+            },
+            initialFloatingTaskId = floatingTaskId,
+            onFloatingChanged = { id -> floatingTaskId = id },
             onSwipeComplete = { t ->
                 val result = t.completeOccurrence()
                 result.forEach { repo.upsertTask(it) }
@@ -4313,20 +4334,32 @@ class MainActivity : AppCompatActivity() {
                 "kanan = langsung selesai · geser penuh kiri = langsung hapus."
         ).apply { setPadding(0, 0, 0, dp(4)) })
         val swipeOpts = listOf(
-            "Selesai" to "Selesai", "tanggal" to "Tanggal", "pin" to "Pin",
-            "wontdo" to "Tidak Akan Dilakukan", "hapus" to "Hapus", "none" to "Kosong"
+            "edit" to "Edit", "selesai" to "Selesai", "tanggal" to "Tanggal",
+            "pin" to "Pin", "wontdo" to "Tidak Akan Dilakukan",
+            "hapus" to "Hapus", "none" to "Kosong"
         )
+        // Seimbang 3 lawan 3: geser kanan menu muncul di kiri dengan
+        // Edit paling kiri; geser kiri menu muncul di kanan.
         val swipeDefaults = mapOf(
-            "right" to listOf("Selesai", "tanggal"),
+            "right" to listOf("edit", "selesai", "tanggal"),
             "left" to listOf("wontdo", "pin", "hapus")
         )
-        fun swipeSlot(side: String, index: Int): String =
-            prefs.getString("swipe_${side}_$index", swipeDefaults.getValue(side)[index])
-                ?: swipeDefaults.getValue(side)[index]
+        fun swipeSlotRaw(side: String, index: Int): String =
+            (prefs.getString("swipe_${side}_$index", swipeDefaults.getValue(side)[index])
+                ?: swipeDefaults.getValue(side)[index]).lowercase()
+        fun swipeSlot(side: String, index: Int): String {
+            // Migrasi default lama geser kanan (selesai+tanggal, 2 slot)
+            // ke default baru: edit + selesai + tanggal.
+            if (side == "right" &&
+                listOf(swipeSlotRaw(side, 0), swipeSlotRaw(side, 1), swipeSlotRaw(side, 2)) ==
+                listOf("selesai", "tanggal", "tanggal")
+            ) return swipeDefaults.getValue(side)[index]
+            return swipeSlotRaw(side, index)
+        }
         val swipeRows = mutableListOf<Triple<String, Int, FlowLayout>>()
         listOf(
-            Triple("right", "Geser ke kanan →", listOf("Kiri", "Kanan")),
-            Triple("left", "Geser ke kiri ←", listOf("Kiri", "Tengah", "Kanan"))
+            Triple("right", "Geser ke kanan → (menu di kiri)", listOf("Kiri", "Tengah", "Kanan")),
+            Triple("left", "Geser ke kiri ← (menu di kanan)", listOf("Kiri", "Tengah", "Kanan"))
         ).forEach { (side, title, slots) ->
             swipeBox.addView(nsLabel(title))
             slots.forEachIndexed { i, slotName ->
@@ -4336,7 +4369,7 @@ class MainActivity : AppCompatActivity() {
                     TerminalTheme.styleText(this, palette.fgMuted, 10.6f, true)
                 })
                 val row = FlowLayout(this)
-                val selectedLabel = swipeOpts.first { it.first == swipeSlot(side, i) }.second
+                val selectedLabel = swipeOpts.firstOrNull { it.first == swipeSlot(side, i) }?.second ?: "Kosong"
                 swipeOpts.forEach { (opt, optLabel) ->
                     row.addView(pickChip(optLabel, selectedLabel == optLabel) {
                         prefs.edit().putString("swipe_${side}_$i", opt).apply()
@@ -4358,7 +4391,7 @@ class MainActivity : AppCompatActivity() {
             }
             edit.apply()
             swipeRows.forEach { (side, i, row) ->
-                restylePickRow(row, swipeOpts.first { it.first == swipeSlot(side, i) }.second)
+                restylePickRow(row, swipeOpts.firstOrNull { it.first == swipeSlot(side, i) }?.second ?: "Kosong")
             }
             toastInfo("\$ aksi geser: setel ulang ke default")
         }.apply { (layoutParams as LinearLayout.LayoutParams).setMargins(0, dp(8), 0, 0) })
