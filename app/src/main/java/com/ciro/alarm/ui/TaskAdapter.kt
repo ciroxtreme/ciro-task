@@ -570,7 +570,7 @@ class TaskAdapter(
         }
         // Dua kotak floating kecil nempel di bawah kartu (catatan +
         // subtask), muncul saat kartu diketuk. Isinya diisi di bind:
-        // sudah ada = cuplikan/progres + "buka", belum ada = dashed
+        // sudah ada = cuplikan/progres, belum ada = dashed
         // "+ add note" / "+ add subtask".
         fun floatingBox(): Triple<LinearLayout, TextView, TextView> {
             val title = TextView(ctx)
@@ -584,7 +584,12 @@ class TaskAdapter(
                 setPadding(dp(ctx, 8), dp(ctx, 7), dp(ctx, 8), dp(ctx, 7))
                 isClickable = true
                 isFocusable = true
-                layoutParams = LinearLayout.LayoutParams(0, wrap, 1f)
+                // Tinggi kedua kotak selalu sama: ikut kotak tertinggi
+                // (subtask punya bar progres, catatan tidak).
+                minHeight = dp(ctx, 62)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f
+                )
                 addView(title); addView(sub)
             }
             return Triple(box, title, sub)
@@ -617,6 +622,9 @@ class TaskAdapter(
         }
         // Tulisan gede hitung mundur task terdekat: overlay di atas kartu,
         // tidak clickable (sentuhan tembus ke kartu), awalnya sembunyi.
+        // Tingginya dikunci setinggi KARTU saja (bukan frame), supaya
+        // teksnya tetap di tengah kartu saat floating catatan/subtask
+        // terbuka di bawahnya — bukan ikut turun ke tengah frame.
         val countdownTv = TextView(ctx).apply {
             gravity = Gravity.CENTER
             isClickable = false
@@ -624,8 +632,19 @@ class TaskAdapter(
             alpha = 0f
             visibility = View.GONE
             layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
             )
+        }
+        card.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            val cardHeight = bottom - top
+            if (cardHeight > 0 && cardHeight != oldBottom - oldTop) {
+                val lp = countdownTv.layoutParams as FrameLayout.LayoutParams
+                if (lp.height != cardHeight) {
+                    lp.height = cardHeight
+                    countdownTv.layoutParams = lp
+                }
+            }
         }
         val frame = FrameLayout(ctx).apply {
             layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap)
@@ -865,7 +884,7 @@ class TaskAdapter(
         h.subsWrap.visibility = if (item.subtasks.isEmpty()) View.GONE else View.VISIBLE
 
         // Floating catatan + subtask (tap kartu): isinya cerdas
-        // menyesuaikan. Catatan ada = cuplikan + "buka", belum ada =
+        // menyesuaikan. Catatan ada = cuplikan, belum ada =
         // dashed "+ add note". Subtask ada = progres x/y + bar,
         // belum ada = dashed "+ add subtask". Tap kotak membuka
         // halaman detail TERPISAH (catatan saja / subtask saja).
@@ -885,7 +904,7 @@ class TaskAdapter(
                 }
             }
             val hasNote = item.notes.isNotBlank()
-            h.noteTitleTv.text = if (hasNote) "catatan  buka ›" else "+ add note"
+            h.noteTitleTv.text = if (hasNote) "Catatan >" else "+ add note"
             TerminalTheme.styleText(
                 h.noteTitleTv, if (hasNote) palette.accent else palette.fgMuted, 11f, true
             )
@@ -901,7 +920,7 @@ class TaskAdapter(
             val subTotal = item.subtasks.size
             val subDone = item.subtasks.count { it.isDone }
             h.subTitleTv.text =
-                if (subTotal > 0) "subtask $subDone/$subTotal  buka ›" else "+ add subtask"
+                if (subTotal > 0) "Subtask $subDone/$subTotal >" else "+ add subtask"
             TerminalTheme.styleText(
                 h.subTitleTv, if (subTotal > 0) palette.amber else palette.fgMuted, 11f, true
             )
