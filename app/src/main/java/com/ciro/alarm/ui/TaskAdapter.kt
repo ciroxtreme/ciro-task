@@ -602,7 +602,7 @@ class TaskAdapter(
                 isFocusable = true
                 // Tinggi kedua kotak selalu sama: ikut kotak tertinggi
                 // (subtask punya bar progres, catatan tidak).
-                minHeight = dp(ctx, 62)
+                minimumHeight = dp(ctx, 62)
                 layoutParams = LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 1f
                 )
