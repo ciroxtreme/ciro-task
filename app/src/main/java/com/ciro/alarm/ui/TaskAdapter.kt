@@ -368,6 +368,18 @@ class TaskAdapter(
      * Overlay tidak clickable dan isi hanya alpha-nya yang berubah,
      * jadi tinggi kartu tetap dan klik/geser tidak terganggu.
      */
+    private fun syncCountdownHeight(h: TaskVH) {
+        val cardHeight = h.card.height
+        if (cardHeight <= 0) return
+        val lp = h.countdownTv.layoutParams as? FrameLayout.LayoutParams ?: return
+        if (lp.height != cardHeight || lp.topMargin != 0) {
+            lp.height = cardHeight
+            lp.topMargin = 0
+            lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            h.countdownTv.layoutParams = lp
+        }
+    }
+
     private fun startNearestAnimation(h: TaskVH, item: TaskItem) {
         val due = dueMillis(item) ?: return
         val ctx = h.frame.context
@@ -378,6 +390,7 @@ class TaskAdapter(
         )
         h.rotatingBorder = border
         h.card.background = border
+        syncCountdownHeight(h)
         h.countdownTv.visibility = View.VISIBLE
         h.countdownTv.alpha = 0f
         TerminalTheme.styleText(h.countdownTv, palette.accent, 20f, true)
@@ -402,6 +415,9 @@ class TaskAdapter(
                     else -> 1f - (t - 5600f) / 400f
                 }
                 h.countdownTv.alpha = countdownAlpha
+                // Kunci tinggi overlay ke kartu di frame yang sama, jadi
+                // sekali ketuk (floating buka/tutup) teks langsung tengah.
+                syncCountdownHeight(h)
                 // Ikuti kartu saat digeser biar tulisan tidak melayang di tempat.
                 h.countdownTv.translationX = h.cardWrap.translationX
                 content.forEach { it.alpha = 1f - countdownAlpha }
