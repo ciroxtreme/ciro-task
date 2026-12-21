@@ -534,7 +534,13 @@ class TaskAdapter(
         val meta2Tv = TextView(ctx).apply { setPadding(0, dp(ctx, 2), 0, 0) }
         val repeatTv = TextView(ctx).apply { setPadding(0, dp(ctx, 2), 0, 0) }
         val reminderTv = TextView(ctx).apply { setPadding(0, dp(ctx, 2), 0, 0) }
-        val noteTv = TextView(ctx).apply { setPadding(0, dp(ctx, 3), 0, 0) }
+        // Catatan di kartu depan maks 5 baris; sisanya titik-titik.
+        // Teks penuh dibuka lewat floating Catatan >.
+        val noteTv = TextView(ctx).apply {
+            setPadding(0, dp(ctx, 3), 0, 0)
+            maxLines = 5
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         val subsLine = DashedLineView(ctx, vertical = true)
         val subsBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -851,9 +857,16 @@ class TaskAdapter(
 
         h.subsBox.removeAllViews()
         h.subsLine.lineColor = palette.border
-        item.subtasks.forEachIndexed { i, st ->
+        // Subtask di kartu depan maks 5 baris total: 5 subtask pertama,
+        // tiap judul 1 baris titik-titik kalau panjang, dan subtask ke-5
+        // ditambah " ..." kalau masih ada sisanya. Daftar penuh dibuka
+        // lewat floating Subtask >.
+        item.subtasks.take(5).forEachIndexed { i, st ->
             val tv = TextView(ctx).apply {
-                val s = SpannableString("└─ ${if (st.isDone) "[x]" else "[ ]"} ${st.title}")
+                val suffix = if (i == 4 && item.subtasks.size > 5) " ..." else ""
+                val s = SpannableString("└─ ${if (st.isDone) "[x]" else "[ ]"} ${st.title}$suffix")
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 s.setSpan(ForegroundColorSpan(palette.amber), 0, 2, 0)
                 s.setSpan(StyleSpan(Typeface.BOLD), 0, 2, 0)
                 s.setSpan(ForegroundColorSpan(if (st.isDone) palette.amber else palette.accent), 3, 6, 0)

@@ -2932,9 +2932,14 @@ class MainActivity : AppCompatActivity() {
             // Baris bersyarat di bawah judul, indentasi dp(34) seperti
             // baris #tag sebelumnya. Urutan & label/warna sama dengan
             // kartu halaman Task (TaskAdapter).
-            fun metaRow(text: CharSequence, color: Int, size: Float, bold: Boolean) {
+            fun metaRow(
+                text: CharSequence, color: Int, size: Float, bold: Boolean,
+                maxLines: Int = Int.MAX_VALUE
+            ) {
                 card.addView(TextView(this).apply {
                     this.text = text
+                    this.maxLines = maxLines
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     setPadding(dp(34), dp(3), 0, 0)
                     TerminalTheme.styleText(this, color, size, bold)
                 })
@@ -2995,18 +3000,22 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
-            // 4) Catatan //, garis miringnya amber tebal.
+            // 4) Catatan //, garis miringnya amber tebal. Di kartu depan
+            // maks 5 baris, sisanya titik-titik; teks penuh di floating.
             if (t.notes.isNotBlank()) {
                 val s = SpannableString("// ${t.notes}")
                 s.setSpan(ForegroundColorSpan(palette.amber), 0, 2, 0)
                 s.setSpan(StyleSpan(Typeface.BOLD), 0, 2, 0)
-                metaRow(s, palette.fgMuted, 10.5f, false)
+                metaRow(s, palette.fgMuted, 10.5f, false, maxLines = 5)
             }
 
             // 5) Subtask └─ [ ]/[x] judul; selesai dicoret + redup.
             // Ketuk subtask ikut membuka edit kartu (tidak toggle di sini).
-            t.subtasks.forEach { st ->
-                val s = SpannableString("└─ ${if (st.isDone) "[x]" else "[ ]"} ${st.title}")
+            // Maks 5 baris total sama kartu Task: 5 pertama, judul 1 baris
+            // titik-titik, ke-5 ditambah " ..." kalau masih ada sisanya.
+            t.subtasks.take(5).forEachIndexed { i, st ->
+                val suffix = if (i == 4 && t.subtasks.size > 5) " ..." else ""
+                val s = SpannableString("└─ ${if (st.isDone) "[x]" else "[ ]"} ${st.title}$suffix")
                 s.setSpan(ForegroundColorSpan(palette.amber), 0, 2, 0)
                 s.setSpan(StyleSpan(Typeface.BOLD), 0, 2, 0)
                 s.setSpan(
@@ -3024,7 +3033,7 @@ class MainActivity : AppCompatActivity() {
                     )
                     s.setSpan(StrikethroughSpan(), 7, s.length, 0)
                 }
-                metaRow(s, palette.fg, 10.5f, false)
+                metaRow(s, palette.fg, 10.5f, false, maxLines = 1)
             }
         }
         row.addView(card)
