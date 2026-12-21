@@ -368,18 +368,6 @@ class TaskAdapter(
      * Overlay tidak clickable dan isi hanya alpha-nya yang berubah,
      * jadi tinggi kartu tetap dan klik/geser tidak terganggu.
      */
-    private fun syncCountdownHeight(h: TaskVH) {
-        val cardHeight = h.card.height
-        if (cardHeight <= 0) return
-        val lp = h.countdownTv.layoutParams as? FrameLayout.LayoutParams ?: return
-        if (lp.height != cardHeight || lp.topMargin != 0) {
-            lp.height = cardHeight
-            lp.topMargin = 0
-            lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            h.countdownTv.layoutParams = lp
-        }
-    }
-
     private fun startNearestAnimation(h: TaskVH, item: TaskItem) {
         val due = dueMillis(item) ?: return
         val ctx = h.frame.context
@@ -390,7 +378,6 @@ class TaskAdapter(
         )
         h.rotatingBorder = border
         h.card.background = border
-        syncCountdownHeight(h)
         h.countdownTv.visibility = View.VISIBLE
         h.countdownTv.alpha = 0f
         TerminalTheme.styleText(h.countdownTv, palette.accent, 20f, true)
@@ -415,11 +402,6 @@ class TaskAdapter(
                     else -> 1f - (t - 5600f) / 400f
                 }
                 h.countdownTv.alpha = countdownAlpha
-                // Kunci tinggi overlay ke kartu di frame yang sama, jadi
-                // sekali ketuk (floating buka/tutup) teks langsung tengah.
-                syncCountdownHeight(h)
-                // Ikuti kartu saat digeser biar tulisan tidak melayang di tempat.
-                h.countdownTv.translationX = h.cardWrap.translationX
                 content.forEach { it.alpha = 1f - countdownAlpha }
                 // Isi yang sudah hampir hilang tidak boleh bisa diklik.
                 val clickable = countdownAlpha < 0.5f
@@ -630,17 +612,8 @@ class TaskAdapter(
             ).apply { topMargin = dp(ctx, 5) }
             addView(noteBox); addView(subBox)
         }
-        // Kartu + floating bergerak bareng saat digeser.
-        val cardWrap = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap)
-            addView(card); addView(floatingRow)
-        }
-        // Tulisan gede hitung mundur task terdekat: overlay di atas kartu,
-        // tidak clickable (sentuhan tembus ke kartu), awalnya sembunyi.
-        // Tingginya dikunci setinggi KARTU saja (bukan frame), supaya
-        // teksnya tetap di tengah kartu saat floating catatan/subtask
-        // terbuka di bawahnya — bukan ikut turun ke tengah frame.
+        // Tulisan hitung mundur dibungkus bareng KARTU saja, jadi ukurannya
+        // otomatis ikut tinggi kartu dan selalu di tengah, tanpa dihitung manual.
         val countdownTv = TextView(ctx).apply {
             gravity = Gravity.CENTER
             isClickable = false
@@ -648,24 +621,23 @@ class TaskAdapter(
             alpha = 0f
             visibility = View.GONE
             layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        card.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            val cardHeight = bottom - top
-            if (cardHeight > 0 && cardHeight != oldBottom - oldTop) {
-                val lp = countdownTv.layoutParams as FrameLayout.LayoutParams
-                if (lp.height != cardHeight) {
-                    lp.height = cardHeight
-                    countdownTv.layoutParams = lp
-                }
-            }
+        val cardHost = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap)
+            addView(card); addView(countdownTv)
+        }
+        // Kartu + floating bergerak bareng saat digeser.
+        val cardWrap = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap)
+            addView(cardHost); addView(floatingRow)
         }
         val frame = FrameLayout(ctx).apply {
             layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap)
                 .apply { setMargins(0, 0, 0, dp(ctx, 5)) }
-            addView(leftActions); addView(rightActions); addView(cardWrap); addView(countdownTv)
+            addView(leftActions); addView(rightActions); addView(cardWrap)
         }
         return TaskVH(
             frame, cardWrap, card, floatingRow, noteBox, noteTitleTv, noteSubTv,
