@@ -635,6 +635,16 @@ class MainActivity : AppCompatActivity() {
                 refreshTaskRows(); renderChips()
                 Snackbar.make(root, "[copy] ${dup.title}", Snackbar.LENGTH_SHORT).show()
             },
+            onArchive = { t ->
+                val a = t.copy(archived = !t.archived)
+                repo.upsertTask(a)
+                if (a.archived) AlarmScheduler.cancel(this, a)
+                else AlarmScheduler.schedule(this, a)
+                refreshTaskRows(); renderChips()
+                Snackbar.make(root,
+                    if (a.archived) "[arsip] ${t.title}" else "[unarchive] ${t.title}",
+                    Snackbar.LENGTH_SHORT).show()
+            },
             onHeaderClick = { sectionKey ->
                 val key = "collapse_task_$sectionKey"
                 val prefs = settingsPrefs()
@@ -1379,7 +1389,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderChips() {
         val row = chipRow ?: return
         row.removeAllViews()
-        val tasks = repo.getTasks().filter { !it.isDone }
+        val tasks = repo.getTasks().filter { !it.isDone && !it.archived }
         val entries = listOf(Triple("ALL", tasks.size.toString(), "SEMUA")) +
             repo.getCategories().map { c ->
                 Triple(c.code, tasks.count { it.categoryCode == c.code }.toString(), c.name.uppercase())
@@ -1476,7 +1486,7 @@ class MainActivity : AppCompatActivity() {
         // wontDo hanya masuk Selesai, tidak dobel di seksi tanggal.
         // Task pinned yang masih terbuka tampil di Ditandai DAN tetap
         // tampil di seksi tanggalnya (atau Tanpa Tanggal).
-        val open = all.filter { !it.isDone && !it.wontDo }
+        val open = all.filter { !it.isDone && !it.wontDo && !it.archived }
         val dated = open.filter { it.dateMillis > 0 }
         val ditandai = open.filter { it.pinned }
         val hariIni = dated.filter { it.dateMillis < todayEnd } // termasuk lewat jatuh tempo
@@ -1484,7 +1494,8 @@ class MainActivity : AppCompatActivity() {
         val tujuhHari = dated.filter { it.dateMillis in besokEnd until tujuhHariEnd }
         val nanti = dated.filter { it.dateMillis >= tujuhHariEnd }
         val tanpaTanggal = open.filter { it.dateMillis <= 0 }
-        val selesai = all.filter { it.isDone || it.wontDo }
+        val selesai = all.filter { (it.isDone || it.wontDo) && !it.archived }
+        val arsip = all.filter { it.archived }
         val rows = mutableListOf<TaskRow>()
         // Seksi bisa dilipat; state tersimpan di prefs dengan kunci stabil
         // (collapse_task_<key>), judul tampil Bahasa Indonesia.
@@ -1501,6 +1512,7 @@ class MainActivity : AppCompatActivity() {
         addSection("nanti", "Nanti", nanti)
         addSection("tanpa_tanggal", "Tidak Ada Tanggal", tanpaTanggal)
         addSection("Selesai", "Selesai", selesai)
+        addSection("arsip", "Arsip", arsip)
         if (rows.isEmpty()) rows += TaskRow.Header("kosong — \$ +add buat task baru", 0)
         ad.update(rows, palette)
     }
@@ -1868,7 +1880,7 @@ class MainActivity : AppCompatActivity() {
             Quad(3, "III", "Urgent & Unimportant", "delegasikan", android.graphics.Color.parseColor("#4DA3FF")),
             Quad(4, "IV", "Not Urgent & Unimportant", "tunda", android.graphics.Color.parseColor("#2ECC71"))
         )
-        val tasks = repo.getTasks().filter { !hideDone || !it.isDone }
+        val tasks = repo.getTasks().filter { !it.archived && (!hideDone || !it.isDone) }
         val byQuad = tasks.groupBy { quadrantOf(it) }
 
         fun toggleDone(t: TaskItem, confirmed: Boolean = false) {
@@ -4422,7 +4434,7 @@ class MainActivity : AppCompatActivity() {
         ).apply { setPadding(0, 0, 0, dp(4)) })
         val swipeOpts = listOf(
             "edit" to "Edit", "selesai" to "Selesai", "tanggal" to "Tanggal",
-            "pin" to "Pin", "salin" to "Salin",
+            "pin" to "Pin", "salin" to "Salin", "archive" to "Archive",
             "hapus" to "Hapus", "none" to "Kosong"
         )
         // Seimbang 3 lawan 3: geser kanan menu muncul di kiri dengan

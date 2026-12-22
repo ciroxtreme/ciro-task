@@ -100,6 +100,7 @@ data class TaskItem(
     val quadrant: Int = 0, // Matriks Eisenhower: 0 otomatis, 1..4 kuadran I..IV
     val pinned: Boolean = false,
     val wontDo: Boolean = false,
+    val archived: Boolean = false,
     val reminderMinutes: Int = -1, // -1 tidak ada, 0 tepat waktu, >0 menit sebelum
     val isDone: Boolean = false,
     val snoozeUntilMillis: Long = 0L, // >0 & mendatang = alarm ditunda s/d waktu ini
@@ -144,6 +145,7 @@ data class TaskItem(
         put("quadrant", quadrant)
         put("pinned", pinned)
         put("wontDo", wontDo)
+        put("archived", archived)
         put("reminderMinutes", reminderMinutes)
         put("isDone", isDone)
         put("snoozeUntilMillis", snoozeUntilMillis)
@@ -472,6 +474,7 @@ data class TaskItem(
                 quadrant = obj.optInt("quadrant", 0).coerceIn(0, 4),
                 pinned = obj.optBoolean("pinned", false),
                 wontDo = obj.optBoolean("wontDo", false),
+                archived = obj.optBoolean("archived", false),
                 reminderMinutes = obj.optInt("reminderMinutes", -1),
                 isDone = obj.optBoolean("isDone", false),
                 snoozeUntilMillis = obj.optLong("snoozeUntilMillis", 0L),
