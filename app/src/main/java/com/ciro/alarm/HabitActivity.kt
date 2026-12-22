@@ -1539,8 +1539,7 @@ class HabitActivity : AppCompatActivity() {
             "sober" -> {
                 val cleanDays = text("cleanDays").toIntOrNull()?.coerceAtLeast(0) ?: 0
                 if (existing == null || cleanDays != h.cleanDays()) {
-                    h.soberStart = System.currentTimeMillis()
-                h.soberDaysAwarded = 0 - cleanDays * 86_400_000L
+                    h.soberStart = System.currentTimeMillis() - cleanDays * 86_400_000L
                     h.milestonesAwarded = HabitStore.MILESTONES
                         .filter { cleanDays >= it.first }.map { it.first }.toMutableSet()
                     h.soberDaysAwarded = cleanDays
