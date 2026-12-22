@@ -792,7 +792,7 @@ class HabitActivity : AppCompatActivity() {
         // --poin & denda
         c.addView(fieldLabel("poin & denda"))
         val nextPts = next?.let { "milestone ${it.first} hari +${it.second} poin" } ?: "milestone tuntas"
-        c.addView(tv("check-in +${HabitStore.PTS_CHECKIN} poin · urge +${HabitStore.PTS_URGE} poin · $nextPts",
+        c.addView(tv("check-in +${state.ptsCheckin} poin · lewat 24 jam +${state.pts24h} poin · urge +${HabitStore.PTS_URGE} poin · $nextPts",
             10.5f, palette.amber))
         c.addView(tv(
             (if (state.penaltyRelapseOn) "kambuh −${state.penaltyRelapse} poin" else "kambuh tanpa denda") +
@@ -815,13 +815,13 @@ class HabitActivity : AppCompatActivity() {
         if (h.checkinDay == today) {
             h.checkinDay = 0L
             if (h.history[today] == 1) h.history.remove(today)
-            HabitStore.addPoints(state, "check-in dibuka lagi: ${h.name}", -HabitStore.PTS_CHECKIN)
+            HabitStore.addPoints(state, "check-in dibuka lagi: ${h.name}", -state.ptsCheckin)
             saveAndRender(h.name); toast("check-in dibuka, poin ditarik")
         } else {
             h.checkinDay = today
             h.history[today] = 1
-            HabitStore.addPoints(state, "check-in bersih: ${h.name}", HabitStore.PTS_CHECKIN)
-            saveAndRender(h.name); toast("[x] bersih hari ini +${HabitStore.PTS_CHECKIN} poin")
+            HabitStore.addPoints(state, "check-in bersih: ${h.name}", state.ptsCheckin)
+            saveAndRender(h.name); toast("[x] bersih hari ini +${state.ptsCheckin} poin")
         }
     }
 
@@ -841,6 +841,7 @@ class HabitActivity : AppCompatActivity() {
                 h.soberRecord = maxOf(h.soberRecord, days)
                 h.relapseCount += 1
                 h.soberStart = System.currentTimeMillis()
+                h.soberDaysAwarded = 0
                 h.checkinDay = 0L
                 h.milestonesAwarded.clear()
                 h.streak = 0
@@ -880,7 +881,7 @@ class HabitActivity : AppCompatActivity() {
         col.addView(card().apply {
             addView(tv(
                 "habit target tercapai +${HabitStore.PTS_HABIT} · task selesai +${HabitStore.PTS_TASK}\n" +
-                    "check-in bersih sober +${HabitStore.PTS_CHECKIN} · urge ditahan +${HabitStore.PTS_URGE}\n" +
+                    "check-in bersih sober +${state.ptsCheckin} · lewat 24 jam bersih +${state.pts24h} · urge ditahan +${HabitStore.PTS_URGE}\n" +
                     "milestone sober: " + HabitStore.MILESTONES.joinToString(" · ") {
                         "${it.first} hari +${it.second}"
                     } + "\n// centang dibuka lagi = poinnya ditarik lagi.",
@@ -889,6 +890,8 @@ class HabitActivity : AppCompatActivity() {
 
         // Pengaturan denda HANYA di mode edit.
         if (hadiahEditMode) {
+            col.addView(sectionTitle("poin --didapat", "[mode edit]"))
+            col.addView(earnSettingsCard())
             col.addView(sectionTitle("denda --poin", "[mode edit]"))
             col.addView(penaltySettingsCard(showRelapse = true, showMiss = true))
             col.addView(btn("\$ selesai — keluar mode edit",
@@ -1007,6 +1010,74 @@ class HabitActivity : AppCompatActivity() {
                 ).apply { setMargins(0, dp(8), 0, 0) }
             })
         }
+        return c
+    }
+
+
+    /** Pengaturan poin didapat sober: check-in + lewat 24 jam (jumlah bisa diatur). */
+    private fun earnSettingsCard(): View {
+        val c = card()
+        fun earnRow(tag: String, title: String, desc: String,
+                    amount: () -> Int, setAmount: (Int) -> Unit): LinearLayout {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 0, 0, dp(8)) }
+                TerminalTheme.applySharpBorder(this, palette.surfaceAlt, palette.accent, dp(1))
+            }
+            box.addView(tv("[$tag] $title", 12.5f, palette.accent, true))
+            box.addView(tv(desc, 10.5f, palette.fgMuted))
+            val amtRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, dp(8), 0, 0) }
+            }
+            amtRow.addView(tv("POIN DIDAPAT", 10f, palette.fgMuted, true).apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            amtRow.addView(btn("−5", palette.surface, palette.fg, palette.border) {
+                setAmount((amount() - 5).coerceAtLeast(0)); saveAndRender("Poin didapat")
+            }.apply { setPadding(dp(8), dp(5), dp(8), dp(5)) })
+            val amtInput = EditText(this).apply {
+                setText(amount().toString())
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                layoutParams = LinearLayout.LayoutParams(dp(76), ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { setMargins(dp(6), 0, dp(6), 0) }
+                TerminalTheme.styleText(this, palette.accent, 14f, true)
+                TerminalTheme.applySharpBorder(this, palette.surface, palette.accent, dp(1))
+                setOnFocusChangeListener { _, hasFocus ->
+                    if (!hasFocus) {
+                        val v = text.toString().toIntOrNull()
+                        if (v != null && v != amount()) {
+                            setAmount(v.coerceAtLeast(0)); saveAndRender("Poin didapat")
+                        }
+                    }
+                }
+            }
+            amtRow.addView(amtInput)
+            amtRow.addView(tv("poin", 11f, palette.fgMuted))
+            amtRow.addView(btn("+5", palette.surface, palette.fg, palette.border) {
+                setAmount(amount() + 5); saveAndRender("Poin didapat")
+            }.apply {
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(dp(6), 0, 0, 0) }
+            })
+            box.addView(amtRow)
+            return box
+        }
+        c.addView(earnRow("check-in", "poin saat check-in bersih",
+            "dapat segini tiap pencet check-in bersih hari ini. dibuka lagi = ditarik lagi.",
+            { state.ptsCheckin }, { state.ptsCheckin = it }))
+        c.addView(earnRow("24 jam", "poin saat melewati 24 jam bersih",
+            "dapat segini tiap penghitung bersih lewat kelipatan 24 jam, masuk sendiri.",
+            { state.pts24h }, { state.pts24h = it }))
         return c
     }
 
@@ -1395,6 +1466,10 @@ class HabitActivity : AppCompatActivity() {
         linkCard.addView(linkRow)
         col.addView(linkCard)
 
+        if (formType == "sober") {
+            col.addView(fieldLabel("poin didapat"))
+            col.addView(earnSettingsCard())
+        }
         // Denda juga di form tambah/edit habit, sinkron mode edit Hadiah.
         col.addView(fieldLabel("denda poin"))
         col.addView(penaltySettingsCard(
@@ -1464,9 +1539,11 @@ class HabitActivity : AppCompatActivity() {
             "sober" -> {
                 val cleanDays = text("cleanDays").toIntOrNull()?.coerceAtLeast(0) ?: 0
                 if (existing == null || cleanDays != h.cleanDays()) {
-                    h.soberStart = System.currentTimeMillis() - cleanDays * 86_400_000L
+                    h.soberStart = System.currentTimeMillis()
+                h.soberDaysAwarded = 0 - cleanDays * 86_400_000L
                     h.milestonesAwarded = HabitStore.MILESTONES
                         .filter { cleanDays >= it.first }.map { it.first }.toMutableSet()
+                    h.soberDaysAwarded = cleanDays
                 }
                 h.savePerDay = text("savePerDay").toIntOrNull()?.coerceAtLeast(0) ?: 0
                 h.reason = text("reason")

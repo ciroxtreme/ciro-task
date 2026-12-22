@@ -44,6 +44,7 @@ data class HabitItem(
     var reason: String = "",
     var checkinDay: Long = 0L,
     var milestonesAwarded: MutableSet<Int> = mutableSetOf(),
+    var soberDaysAwarded: Int = 0, // hari bersih yang poin 24 jamnya sudah diberikan
     // riwayat: awal hari -> 1 tercapai/check-in, 2 skip
     var history: MutableMap<Long, Int> = mutableMapOf()
 ) {
@@ -75,6 +76,8 @@ data class HabitState(
     var penaltyRelapse: Int = 100,
     var penaltyMissOn: Boolean = true,
     var penaltyMiss: Int = 20,
+    var ptsCheckin: Int = 15, // poin check-in bersih (bisa diatur)
+    var pts24h: Int = 10, // poin tiap lewat 24 jam bersih (bisa diatur)
     var lastProcessedDay: Long = 0L,
     val habits: MutableList<HabitItem> = mutableListOf(),
     val rewards: MutableList<RewardItem> = mutableListOf(),
@@ -274,6 +277,14 @@ object HabitStore {
         for (h in state.habits.filter { it.isSober() }) {
             val days = h.cleanDays()
             if (days > h.soberRecord) { h.soberRecord = days; changed = true }
+            if (days > h.soberDaysAwarded) {
+                val diff = days - h.soberDaysAwarded
+                if (state.pts24h > 0) addPoints(state,
+                    "lewat 24 jam bersih: ${h.name}" + if (diff > 1) " ($diff hari)" else "",
+                    diff * state.pts24h)
+                h.soberDaysAwarded = days
+                changed = true
+            }
             for ((m, pts) in MILESTONES) {
                 if (days >= m && m !in h.milestonesAwarded) {
                     h.milestonesAwarded.add(m)
@@ -294,7 +305,7 @@ object HabitStore {
         val sober = HabitItem(
             name = "Sober — tanpa rokok", type = "sober", unit = "hari",
             streak = 47, bestStreak = 63, reminderTime = "21.00",
-            soberStart = now - 47L * 86_400_000L - 6L * 3_600_000L,
+            soberStart = now - 47L * 86_400_000L - 6L * 3_600_000L, soberDaysAwarded = 47,
             soberRecord = 63, relapseCount = 2, urgeCount = 9,
             savePerDay = 10_000, reason = "napas enteng, dompet aman",
             milestonesAwarded = mutableSetOf(7, 30),
@@ -352,6 +363,7 @@ object HabitStore {
         put("totalSpent", s.totalSpent); put("totalPenalty", s.totalPenalty)
         put("penaltyRelapseOn", s.penaltyRelapseOn); put("penaltyRelapse", s.penaltyRelapse)
         put("penaltyMissOn", s.penaltyMissOn); put("penaltyMiss", s.penaltyMiss)
+        put("ptsCheckin", s.ptsCheckin); put("pts24h", s.pts24h)
         put("lastProcessedDay", s.lastProcessedDay)
         put("habits", JSONArray().apply {
             s.habits.forEach { h ->
@@ -372,7 +384,7 @@ object HabitStore {
                     put("soberStart", h.soberStart); put("soberRecord", h.soberRecord)
                     put("relapseCount", h.relapseCount); put("urgeCount", h.urgeCount)
                     put("savePerDay", h.savePerDay); put("reason", h.reason)
-                    put("checkinDay", h.checkinDay)
+                    put("checkinDay", h.checkinDay); put("soberDaysAwarded", h.soberDaysAwarded)
                     put("milestonesAwarded", JSONArray(h.milestonesAwarded.toList()))
                     put("history", JSONObject().apply {
                         h.history.forEach { (k, v) -> put(k.toString(), v) }
@@ -406,6 +418,8 @@ object HabitStore {
             penaltyRelapse = o.optInt("penaltyRelapse", 100),
             penaltyMissOn = o.optBoolean("penaltyMissOn", true),
             penaltyMiss = o.optInt("penaltyMiss", 20),
+            ptsCheckin = o.optInt("ptsCheckin", 15),
+            pts24h = o.optInt("pts24h", 10),
             lastProcessedDay = o.optLong("lastProcessedDay", 0L)
         )
         val habits = o.optJSONArray("habits") ?: JSONArray()
@@ -442,6 +456,11 @@ object HabitStore {
                 savePerDay = h.optInt("savePerDay", 0),
                 reason = h.optString("reason", ""),
                 checkinDay = h.optLong("checkinDay", 0L),
+                // data lama tanpa field ini: anggap hari yang sudah lewat sudah dibayar
+                soberDaysAwarded = if (h.has("soberDaysAwarded"))
+                    h.optInt("soberDaysAwarded", 0)
+                else ((System.currentTimeMillis() - h.optLong("soberStart", 0L))
+                    .coerceAtLeast(0) / 86_400_000L).toInt(),
                 milestonesAwarded = (0 until msArr.length())
                     .map { msArr.optInt(it) }.toMutableSet(),
                 history = hist
