@@ -741,19 +741,14 @@ class HabitActivity : AppCompatActivity() {
             return c
         }
 
-        // --bersih
-        c.addView(fieldLabel("bersih"))
-        val clock = tv(soberClockText(h), 21f, palette.accent, true)
+        val clock = tv(soberClockText(h), 21f, palette.accent, true).apply {
+            setPadding(0, dp(10), 0, 0)
+        }
         soberClocks.add(h to clock)
         c.addView(clock)
-        val totalHours = h.cleanMillis() / 3_600_000L
-        c.addView(tv("= ${fmt(totalHours.toInt())} jam tanpa putus · check-in hari ini " +
-            if (checkedIn) "[x] bersih" else "[ ] belum",
-            11f, palette.fgMuted))
 
         // --milestone
         val next = HabitStore.MILESTONES.firstOrNull { days < it.first }
-        c.addView(fieldLabel("milestone"))
         if (next != null) {
             val (m, pts) = next
             c.addView(tv("$days / $m hari bersih · ${m - days} hari lagi · +$pts poin",
