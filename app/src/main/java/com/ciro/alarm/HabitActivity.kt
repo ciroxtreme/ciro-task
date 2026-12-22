@@ -56,6 +56,7 @@ class HabitActivity : AppCompatActivity() {
     private var page = "Hari Ini" // Hari Ini | Hadiah | Stats | Profil | FormHabit | FormHadiah
     private var hadiahEditMode = false
     private var riwayatHidden = false
+    private var editingReward: RewardItem? = null
     private var editingHabitId: String? = null
     private var formType = "sekali"
     private var formRepeat = "setiap hari"
@@ -175,7 +176,7 @@ class HabitActivity : AppCompatActivity() {
             ).apply { setMargins(0, 0, dp(14), dp(14)) }
             setOnClickListener {
                 when (page) {
-                    "Hadiah" -> { page = "FormHadiah"; formInputs.clear(); renderAll() }
+                    "Hadiah" -> { editingReward = null; page = "FormHadiah"; formInputs.clear(); renderAll() }
                     else -> openHabitForm(null)
                 }
             }
@@ -1170,7 +1171,7 @@ class HabitActivity : AppCompatActivity() {
         })
 
         col.addView(sectionTitle("katalog --hadiah", "[${state.rewards.size} hadiah]"))
-        state.rewards.forEach { r -> col.addView(rewardCard(r)) }
+        state.rewards.forEach { r -> col.addView(rewardSwipeWrap(r, rewardCard(r))) }
 
         val claimed = state.rewards.filter { it.claimedCount > 0 }
         if (claimed.isNotEmpty()) {
@@ -1206,6 +1207,54 @@ class HabitActivity : AppCompatActivity() {
             }
         })
         return pageScroll(col)
+    }
+
+    /** Geser kiri penuh kartu hadiah = edit. */
+    private fun rewardSwipeWrap(r: RewardItem, cardView: View): View {
+        (cardView.layoutParams as? LinearLayout.LayoutParams)?.setMargins(0, 0, 0, 0)
+        val editBg = tv("edit", 14f, palette.accent, true).apply {
+            gravity = Gravity.CENTER
+            TerminalTheme.applySharpBorder(this, palette.surfaceAlt, palette.accent, dp(1))
+            layoutParams = FrameLayout.LayoutParams(dp(96),
+                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END)
+        }
+        var downX = 0f; var downY = 0f; var dragging = false
+        val wrap = object : FrameLayout(this) {
+            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; dragging = false }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = ev.x - downX; val dy = ev.y - downY
+                        if (!dragging && dx < -dp(14) &&
+                            kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
+                            dragging = true
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                            return true
+                        }
+                    }
+                }
+                return false
+            }
+            override fun onTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> if (dragging) {
+                        cardView.translationX = (ev.x - downX).coerceIn(-width.toFloat(), 0f)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (cardView.translationX < -width * 0.45f) {
+                            editingReward = r; formInputs.clear(); page = "FormHadiah"; renderAll()
+                        } else cardView.animate().translationX(0f).setDuration(160).start()
+                        dragging = false
+                    }
+                }
+                return true
+            }
+        }
+        wrap.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { setMargins(0, 0, 0, dp(10)) }
+        wrap.addView(editBg); wrap.addView(cardView)
+        return wrap
     }
 
     private fun rewardCard(r: RewardItem): View {
@@ -1857,21 +1906,26 @@ class HabitActivity : AppCompatActivity() {
     // ---------- form hadiah ----------
     private fun rewardFormPage(): View {
         val col = LinearLayout(this)
-        col.addView(tv("\$ tambah hadiah", 15f, palette.accent, true))
+        val editing = editingReward
+        col.addView(tv(if (editing == null) "\$ tambah hadiah" else "\$ edit hadiah", 15f, palette.accent, true))
         col.addView(fieldLabel("nama hadiah"))
-        col.addView(input("rname", "cth. Beli buku baru"))
+        col.addView(input("rname", "cth. Beli buku baru", editing?.name ?: ""))
         col.addView(fieldLabel("ikon"))
-        col.addView(input("ricon", "🎁", "🎁"))
+        col.addView(input("ricon", "🎁", editing?.icon ?: "🎁"))
         col.addView(fieldLabel("harga poin"))
-        col.addView(input("rprice", "250", "250", true))
+        col.addView(input("rprice", "250", editing?.price?.toString() ?: "250", true))
         col.addView(fieldLabel("catatan"))
-        col.addView(input("rnote", "buat apa hadiah ini"))
-        col.addView(btn("\$ Tambah Hadiah", palette.accent, palette.onAccent, palette.accent) {
+        col.addView(input("rnote", "buat apa hadiah ini", editing?.note ?: ""))
+        col.addView(btn(if (editing == null) "\$ Tambah Hadiah" else "\$ Simpan Hadiah", palette.accent, palette.onAccent, palette.accent) {
             fun text(key: String) = formInputs[key]?.text?.toString()?.trim() ?: ""
             val name = text("rname")
             val price = text("rprice").toIntOrNull()?.coerceAtLeast(1) ?: 0
             if (name.isEmpty() || price <= 0) { toast("nama/harga hadiah belum bener"); return@btn }
-            state.rewards.add(RewardItem(
+            if (editing != null) {
+                editing.name = name; editing.icon = text("ricon").ifEmpty { "🎁" }
+                editing.price = price; editing.note = text("rnote")
+                editingReward = null
+            } else state.rewards.add(RewardItem(
                 name = name, icon = text("ricon").ifEmpty { "🎁" },
                 price = price, note = text("rnote")))
             page = "Hadiah"
@@ -1884,7 +1938,7 @@ class HabitActivity : AppCompatActivity() {
             setPadding(dp(10), dp(13), dp(10), dp(13))
         })
         col.addView(btn("batal", palette.surface, palette.fgMuted, palette.border) {
-            page = "Hadiah"; renderAll()
+            editingReward = null; page = "Hadiah"; renderAll()
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
