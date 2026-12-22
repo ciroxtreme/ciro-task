@@ -789,7 +789,7 @@ class HabitActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(0, dp(8), 0, 0) }
         }
-        btnRow.addView(btn("lagi kambuh — tahan [x]", palette.surfaceAlt, palette.accent, palette.accent) {
+        btnRow.addView(btn("kambuh", palette.surfaceAlt, palette.accent, palette.accent) {
             h.urgeCount += 1
             HabitStore.addPoints(state, "menahan kambuh: ${h.name}", HabitStore.PTS_URGE)
             val tip = urgeTips[urgeTipIdx % urgeTips.size]; urgeTipIdx += 1
