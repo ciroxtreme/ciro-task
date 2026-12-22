@@ -803,7 +803,7 @@ class HabitActivity : AppCompatActivity() {
         }.apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        btnRow.addView(btn("gagal…", palette.surface, palette.danger, palette.danger) {
+        btnRow.addView(btn("gagal", palette.surface, palette.danger, palette.danger) {
             confirmRelapse(h)
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
