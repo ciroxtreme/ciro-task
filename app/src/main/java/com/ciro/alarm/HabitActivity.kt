@@ -830,8 +830,9 @@ class HabitActivity : AppCompatActivity() {
         mid.setOnClickListener(toggleMode)
         if (h.id in compactHabitIds) {
             val clock = tv(soberClockText(h), 17f,
-                if (frozen) 0xFFA5F3FC.toInt() else palette.accent, true).apply {
+                if (frozen) 0xFFBAE6FD.toInt() else palette.accent, true).apply {
                 setPadding(0, dp(8), 0, 0)
+                if (frozen) setShadowLayer(12f, 0f, 0f, 0xFF7DD3FC.toInt())
             }
             soberClocks.add(h to clock)
             c.addView(clock)
@@ -842,8 +843,9 @@ class HabitActivity : AppCompatActivity() {
         }
 
         val clock = tv(soberClockText(h), 21f,
-            if (frozen) 0xFFA5F3FC.toInt() else palette.accent, true).apply {
+            if (frozen) 0xFFBAE6FD.toInt() else palette.accent, true).apply {
             setPadding(0, dp(10), 0, 0)
+            if (frozen) setShadowLayer(16f, 0f, 0f, 0xFF7DD3FC.toInt())
         }
         soberClocks.add(h to clock)
         c.addView(clock)
