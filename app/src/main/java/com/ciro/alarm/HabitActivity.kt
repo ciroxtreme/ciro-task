@@ -622,7 +622,7 @@ class HabitActivity : AppCompatActivity() {
             ).apply { setMargins(0, dp(8), 0, 0) }
         }
         foot.addView(tv(
-            "tercapai +${HabitStore.PTS_HABIT} poin" +
+            "tercapai +${state.ptsHabit} poin" +
                 if (state.penaltyMissOn) " · lupa −${state.penaltyMiss} poin" else "",
             10.5f, palette.amber).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -880,7 +880,7 @@ class HabitActivity : AppCompatActivity() {
         col.addView(sectionTitle("cara dapat poin"))
         col.addView(card().apply {
             addView(tv(
-                "habit target tercapai +${HabitStore.PTS_HABIT} · task selesai +${HabitStore.PTS_TASK}\n" +
+                "habit target tercapai +${state.ptsHabit} · task selesai +${HabitStore.PTS_TASK}\n" +
                     "check-in bersih sober +${state.ptsCheckin} · lewat 24 jam bersih +${state.pts24h} · urge ditahan +${HabitStore.PTS_URGE}\n" +
                     "milestone sober: " + HabitStore.MILESTONES.joinToString(" · ") {
                         "${it.first} hari +${it.second}"
@@ -891,7 +891,7 @@ class HabitActivity : AppCompatActivity() {
         // Pengaturan denda HANYA di mode edit.
         if (hadiahEditMode) {
             col.addView(sectionTitle("poin --didapat", "[mode edit]"))
-            col.addView(earnSettingsCard())
+            col.addView(earnSettingsCard(showSober = true, showHabit = true))
             col.addView(sectionTitle("denda --poin", "[mode edit]"))
             col.addView(penaltySettingsCard(showRelapse = true, showMiss = true))
             col.addView(btn("\$ selesai — keluar mode edit",
@@ -1015,7 +1015,7 @@ class HabitActivity : AppCompatActivity() {
 
 
     /** Pengaturan poin didapat sober: check-in + lewat 24 jam (jumlah bisa diatur). */
-    private fun earnSettingsCard(): View {
+    private fun earnSettingsCard(showSober: Boolean = true, showHabit: Boolean = false): View {
         val c = card()
         fun earnRow(tag: String, title: String, desc: String,
                     amount: () -> Int, setAmount: (Int) -> Unit): LinearLayout {
@@ -1072,10 +1072,13 @@ class HabitActivity : AppCompatActivity() {
             box.addView(amtRow)
             return box
         }
-        c.addView(earnRow("check-in", "poin saat check-in bersih",
+        if (!showSober || showHabit) c.addView(earnRow("target", "poin saat target tercapai",
+            "dapat segini tiap habit sekali/hitung/durasi/subtask mencapai targetnya. dibuka lagi = ditarik lagi.",
+            { state.ptsHabit }, { state.ptsHabit = it }))
+        if (showSober) c.addView(earnRow("check-in", "poin saat check-in bersih",
             "dapat segini tiap pencet check-in bersih hari ini. dibuka lagi = ditarik lagi.",
             { state.ptsCheckin }, { state.ptsCheckin = it }))
-        c.addView(earnRow("24 jam", "poin saat melewati 24 jam bersih",
+        if (showSober) c.addView(earnRow("24 jam", "poin saat melewati 24 jam bersih",
             "dapat segini tiap penghitung bersih lewat kelipatan 24 jam, masuk sendiri.",
             { state.pts24h }, { state.pts24h = it }))
         return c
@@ -1466,10 +1469,8 @@ class HabitActivity : AppCompatActivity() {
         linkCard.addView(linkRow)
         col.addView(linkCard)
 
-        if (formType == "sober") {
-            col.addView(fieldLabel("poin didapat"))
-            col.addView(earnSettingsCard())
-        }
+        col.addView(fieldLabel("poin didapat"))
+        col.addView(earnSettingsCard(showSober = formType == "sober"))
         // Denda juga di form tambah/edit habit, sinkron mode edit Hadiah.
         col.addView(fieldLabel("denda poin"))
         col.addView(penaltySettingsCard(
