@@ -55,6 +55,7 @@ class HabitActivity : AppCompatActivity() {
 
     private var page = "Hari Ini" // Hari Ini | Hadiah | Stats | Profil | FormHabit | FormHadiah
     private var hadiahEditMode = false
+    private var riwayatHidden = false
     private var editingHabitId: String? = null
     private var formType = "sekali"
     private var formRepeat = "setiap hari"
@@ -1159,10 +1160,6 @@ class HabitActivity : AppCompatActivity() {
         head.addView(tv("$ hadiah", 15f, palette.accent, true).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        head.addView(btn(if (hadiahEditMode) "selesai" else "edit",
-            palette.surface, palette.fg, palette.border) {
-            hadiahEditMode = !hadiahEditMode; renderAll()
-        }.apply { setPadding(dp(10), dp(5), dp(10), dp(5)) })
         col.addView(head)
 
         col.addView(card().apply {
@@ -1171,33 +1168,6 @@ class HabitActivity : AppCompatActivity() {
             addView(tv("total didapat ${fmt(state.totalEarned)} · dibelanjakan ${fmt(state.totalSpent)}" +
                 " · denda ${fmt(state.totalPenalty)}", 11f, palette.fgMuted))
         })
-
-        col.addView(sectionTitle("cara dapat poin"))
-        col.addView(card().apply {
-            addView(tv(
-                "sekali +${state.ptsSekali} · hitung +${state.ptsHitung} · durasi +${state.ptsDurasi} · subtask +${state.ptsSubtask} · task selesai +${HabitStore.PTS_TASK}\n" +
-                    "check-in bersih sober +${state.ptsCheckin} · lewat 24 jam bersih +${state.pts24h} · menahan kambuh +${HabitStore.PTS_URGE}\n" +
-                    "milestone sober: " + HabitStore.MILESTONES.joinToString(" · ") {
-                        "${it.first} hari +${it.second}"
-                    } + "\n// centang dibuka lagi = poinnya ditarik lagi.",
-                11.5f, palette.fg))
-        })
-
-        // Pengaturan denda HANYA di mode edit.
-        if (hadiahEditMode) {
-            col.addView(sectionTitle("poin --didapat", "[mode edit]"))
-            col.addView(earnSettingsCard(showSober = true, showHabit = true))
-            col.addView(sectionTitle("denda --poin", "[mode edit]"))
-            col.addView(penaltySettingsCard(showRelapse = true, showMiss = true))
-            col.addView(btn("\$ selesai — keluar mode edit",
-                palette.surfaceAlt, palette.accent, palette.accent) {
-                hadiahEditMode = false; renderAll()
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { setMargins(0, 0, 0, dp(10)) }
-            })
-        }
 
         col.addView(sectionTitle("katalog --hadiah", "[${state.rewards.size} hadiah]"))
         state.rewards.forEach { r -> col.addView(rewardCard(r)) }
@@ -1216,8 +1186,11 @@ class HabitActivity : AppCompatActivity() {
             })
         }
 
-        col.addView(sectionTitle("riwayat poin"))
-        col.addView(card().apply {
+        col.addView(sectionTitle("riwayat poin",
+            if (riwayatHidden) "[tersembunyi]" else "").apply {
+            setOnClickListener { riwayatHidden = !riwayatHidden; renderAll() }
+        })
+        if (!riwayatHidden) col.addView(card().apply {
             if (state.history.isEmpty()) addView(tv("// belum ada riwayat", 11.5f, palette.fgMuted))
             state.history.take(30).forEach { e ->
                 val row = LinearLayout(this@HabitActivity).apply {
