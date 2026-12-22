@@ -76,7 +76,10 @@ data class HabitState(
     var penaltyRelapse: Int = 100,
     var penaltyMissOn: Boolean = true,
     var penaltyMiss: Int = 20,
-    var ptsHabit: Int = 10, // poin habit target tercapai (bisa diatur)
+    var ptsSekali: Int = 10, // poin per tipe habit (bisa diatur sendiri-sendiri)
+    var ptsHitung: Int = 10,
+    var ptsDurasi: Int = 10,
+    var ptsSubtask: Int = 10,
     var ptsCheckin: Int = 15, // poin check-in bersih (bisa diatur)
     var pts24h: Int = 20, // poin tiap lewat 24 jam bersih (bisa diatur)
     var lastProcessedDay: Long = 0L,
@@ -90,7 +93,11 @@ object HabitStore {
     private const val KEY = "state_json"
 
     // Aturan poin persis mockup Hadiah.
-    const val PTS_HABIT = 10
+    fun ptsFor(state: HabitState, type: String): Int = when (type) {
+        "sekali" -> state.ptsSekali; "hitung" -> state.ptsHitung
+        "durasi" -> state.ptsDurasi; "subtask" -> state.ptsSubtask
+        else -> state.ptsCheckin
+    }
     const val PTS_TASK = 5
     const val PTS_CHECKIN = 15
     const val PTS_URGE = 5
@@ -213,13 +220,13 @@ object HabitStore {
             h.streak += 1
             if (h.streak > h.bestStreak) h.bestStreak = h.streak
             h.history[today] = 1
-            addPoints(state, "habit tercapai: ${h.name}", state.ptsHabit)
-            "[x] ${h.name} tercapai +${state.ptsHabit} poin · rantai ${h.streak}"
+            addPoints(state, "habit tercapai: ${h.name}", ptsFor(state, h.type))
+            "[x] ${h.name} tercapai +${ptsFor(state, h.type)} poin · rantai ${h.streak}"
         } else if (!reached(h) && h.awarded) {
             h.awarded = false
             h.streak = (h.streak - 1).coerceAtLeast(0)
             if (h.history[today] == 1) h.history.remove(today)
-            addPoints(state, "habit dibuka lagi: ${h.name}", -state.ptsHabit)
+            addPoints(state, "habit dibuka lagi: ${h.name}", -ptsFor(state, h.type))
             "[ ] ${h.name} di bawah target, poin ditarik"
         } else null
     }
@@ -364,7 +371,8 @@ object HabitStore {
         put("totalSpent", s.totalSpent); put("totalPenalty", s.totalPenalty)
         put("penaltyRelapseOn", s.penaltyRelapseOn); put("penaltyRelapse", s.penaltyRelapse)
         put("penaltyMissOn", s.penaltyMissOn); put("penaltyMiss", s.penaltyMiss)
-        put("ptsHabit", s.ptsHabit); put("ptsCheckin", s.ptsCheckin); put("pts24h", s.pts24h)
+        put("ptsSekali", s.ptsSekali); put("ptsHitung", s.ptsHitung)
+        put("ptsDurasi", s.ptsDurasi); put("ptsSubtask", s.ptsSubtask); put("ptsCheckin", s.ptsCheckin); put("pts24h", s.pts24h)
         put("lastProcessedDay", s.lastProcessedDay)
         put("habits", JSONArray().apply {
             s.habits.forEach { h ->
@@ -419,7 +427,10 @@ object HabitStore {
             penaltyRelapse = o.optInt("penaltyRelapse", 100),
             penaltyMissOn = o.optBoolean("penaltyMissOn", true),
             penaltyMiss = o.optInt("penaltyMiss", 20),
-            ptsHabit = o.optInt("ptsHabit", 10),
+            ptsSekali = o.optInt("ptsSekali", o.optInt("ptsHabit", 10)),
+            ptsHitung = o.optInt("ptsHitung", o.optInt("ptsHabit", 10)),
+            ptsDurasi = o.optInt("ptsDurasi", o.optInt("ptsHabit", 10)),
+            ptsSubtask = o.optInt("ptsSubtask", o.optInt("ptsHabit", 10)),
             ptsCheckin = o.optInt("ptsCheckin", 15),
             pts24h = o.optInt("pts24h", 20),
             lastProcessedDay = o.optLong("lastProcessedDay", 0L)

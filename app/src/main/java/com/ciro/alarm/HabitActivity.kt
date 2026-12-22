@@ -622,7 +622,7 @@ class HabitActivity : AppCompatActivity() {
             ).apply { setMargins(0, dp(8), 0, 0) }
         }
         foot.addView(tv(
-            "tercapai +${state.ptsHabit} poin" +
+            "tercapai +${HabitStore.ptsFor(state, h.type)} poin" +
                 if (state.penaltyMissOn) " · lupa −${state.penaltyMiss} poin" else "",
             10.5f, palette.amber).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -880,7 +880,7 @@ class HabitActivity : AppCompatActivity() {
         col.addView(sectionTitle("cara dapat poin"))
         col.addView(card().apply {
             addView(tv(
-                "habit target tercapai +${state.ptsHabit} · task selesai +${HabitStore.PTS_TASK}\n" +
+                "sekali +${state.ptsSekali} · hitung +${state.ptsHitung} · durasi +${state.ptsDurasi} · subtask +${state.ptsSubtask} · task selesai +${HabitStore.PTS_TASK}\n" +
                     "check-in bersih sober +${state.ptsCheckin} · lewat 24 jam bersih +${state.pts24h} · urge ditahan +${HabitStore.PTS_URGE}\n" +
                     "milestone sober: " + HabitStore.MILESTONES.joinToString(" · ") {
                         "${it.first} hari +${it.second}"
@@ -1072,9 +1072,17 @@ class HabitActivity : AppCompatActivity() {
             box.addView(amtRow)
             return box
         }
-        if (!showSober || showHabit) c.addView(earnRow("target", "poin saat target tercapai",
-            "dapat segini tiap habit sekali/hitung/durasi/subtask mencapai targetnya. dibuka lagi = ditarik lagi.",
-            { state.ptsHabit }, { state.ptsHabit = it }))
+        if (!showSober || showHabit) {
+            val types = if (showHabit) listOf("sekali", "hitung", "durasi", "subtask")
+                else listOf(formType)
+            for (t in types) c.addView(earnRow(t, "poin didapat — $t",
+                "dapat segini tiap habit $t mencapai targetnya. dibuka lagi = ditarik lagi.",
+                { HabitStore.ptsFor(state, t) },
+                { v -> when (t) {
+                    "sekali" -> state.ptsSekali = v; "hitung" -> state.ptsHitung = v
+                    "durasi" -> state.ptsDurasi = v; else -> state.ptsSubtask = v
+                } }))
+        }
         if (showSober) c.addView(earnRow("check-in", "poin saat check-in bersih",
             "dapat segini tiap pencet check-in bersih hari ini. dibuka lagi = ditarik lagi.",
             { state.ptsCheckin }, { state.ptsCheckin = it }))
