@@ -4440,8 +4440,8 @@ class MainActivity : AppCompatActivity() {
         // Seimbang 3 lawan 3: geser kanan menu muncul di kiri dengan
         // Edit paling kiri; geser kiri menu muncul di kanan.
         val swipeDefaults = mapOf(
-            "right" to listOf("edit", "selesai", "tanggal"),
-            "left" to listOf("salin", "pin", "hapus")
+            "right" to listOf("edit", "selesai", "tanggal", "archive"),
+            "left" to listOf("salin", "pin", "archive", "hapus")
         )
         fun swipeSlotRaw(side: String, index: Int): String {
             val raw = (prefs.getString("swipe_${side}_$index", swipeDefaults.getValue(side)[index])
@@ -4456,12 +4456,18 @@ class MainActivity : AppCompatActivity() {
                 listOf(swipeSlotRaw(side, 0), swipeSlotRaw(side, 1), swipeSlotRaw(side, 2)) ==
                 listOf("selesai", "tanggal", "tanggal")
             ) return swipeDefaults.getValue(side)[index]
+            if (side == "left" &&
+                listOf(swipeSlotRaw(side, 0), swipeSlotRaw(side, 1), swipeSlotRaw(side, 2)) ==
+                listOf("salin", "pin", "hapus")
+            ) return swipeDefaults.getValue(side)[index]
             return swipeSlotRaw(side, index)
         }
         val swipeRows = mutableListOf<Triple<String, Int, FlowLayout>>()
         listOf(
-            Triple("right", "Geser ke kanan → (menu di kiri)", listOf("Kiri", "Tengah", "Kanan")),
-            Triple("left", "Geser ke kiri ← (menu di kanan)", listOf("Kiri", "Tengah", "Kanan"))
+            Triple("right", "Geser ke kanan → (menu di kiri)",
+                listOf("Kiri", "Tengah Kiri", "Tengah Kanan", "Kanan")),
+            Triple("left", "Geser ke kiri ← (menu di kanan)",
+                listOf("Kiri", "Tengah Kiri", "Tengah Kanan", "Kanan"))
         ).forEach { (side, title, slots) ->
             swipeBox.addView(nsLabel(title))
             slots.forEachIndexed { i, slotName ->

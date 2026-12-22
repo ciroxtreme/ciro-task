@@ -506,6 +506,7 @@ class TaskAdapter(
             addView(actionBtn("[EDIT]"))
             addView(actionBtn("[x]\nSELESAI"))
             addView(actionBtn("[ ]\nTANGGAL"))
+            addView(actionBtn("[ARSIP]"))
         }
         val rightActions = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -515,6 +516,7 @@ class TaskAdapter(
             )
             addView(actionBtn("[SKIP]"))
             addView(actionBtn("📌\nPin"))
+            addView(actionBtn("[ARSIP]"))
             addView(actionBtn("[DEL]"))
         }
 
@@ -966,10 +968,11 @@ class TaskAdapter(
             val slots = listOf(
                 swipeSlot("right", 0, "edit"),
                 swipeSlot("right", 1, "selesai"),
-                swipeSlot("right", 2, "tanggal")
+                swipeSlot("right", 2, "tanggal"),
+                swipeSlot("right", 3, "archive")
             )
-            return if (slots == listOf("selesai", "tanggal", "tanggal"))
-                listOf("edit", "selesai", "tanggal") else slots
+            return if (slots.take(3) == listOf("selesai", "tanggal", "tanggal"))
+                listOf("edit", "selesai", "tanggal", "archive") else slots
         }
         fun runSwipeAction(action: String) {
             closeCard(h)
@@ -1013,13 +1016,16 @@ class TaskAdapter(
             }
         }
         configureSwipeActions(h.leftActions, rightSwipeSlots())
+        val leftSlots = listOf(
+            swipeSlot("left", 0, "salin"),
+            swipeSlot("left", 1, "pin"),
+            swipeSlot("left", 2, "archive"),
+            swipeSlot("left", 3, "hapus")
+        )
         configureSwipeActions(
             h.rightActions,
-            listOf(
-                swipeSlot("left", 0, "salin"),
-                swipeSlot("left", 1, "pin"),
-                swipeSlot("left", 2, "hapus")
-            )
+            if (leftSlots.take(3) == listOf("salin", "pin", "hapus"))
+                listOf("salin", "pin", "archive", "hapus") else leftSlots
         )
 
         attachSwipe(h, item)
