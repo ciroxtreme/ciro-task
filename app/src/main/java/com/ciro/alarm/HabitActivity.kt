@@ -781,6 +781,11 @@ class HabitActivity : AppCompatActivity() {
         }
         c.addView(statRow("rekor ${maxOf(h.soberRecord, days)} hari", "gagal ${h.relapseCount}×"))
         c.addView(statRow("kambuh ditahan ${h.urgeCount}", "hemat $hematText"))
+        val checkinDays = h.history.values.count { it == 1 }
+        c.addView(tv("checkin $checkinDays hari", 11.5f, palette.fg, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(6), dp(8), dp(6), dp(8))
+            TerminalTheme.applySharpBorder(this, palette.surfaceAlt, palette.border, dp(1))
+        })
         if (h.reason.isNotEmpty())
             c.addView(tv("// alasan: ${h.reason}", 11.5f, palette.amber))
         val btnRow = LinearLayout(this).apply {
