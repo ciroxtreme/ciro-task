@@ -460,7 +460,7 @@ object HabitStore {
         put("history", JSONArray().apply {
             s.history.forEach { e ->
                 put(JSONObject().apply {
-                    put("time", e.time); put("label", e.label); put("note", e.note); put("amount", e.amount)
+                    put("time", e.time); put("label", e.label); put("amount", e.amount)
                 })
             }
         })
