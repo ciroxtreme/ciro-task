@@ -995,7 +995,9 @@ class HabitActivity : AppCompatActivity() {
                     .setTitle("Hapus hadiah?")
                     .setMessage("${r.icon} ${r.name} dihapus dari katalog.")
                     .setPositiveButton("Hapus") { _, _ ->
-                        state.rewards.remove(r); saveAndRender("Hadiah ${r.name}")
+                        state.rewards.remove(r)
+                        HabitStore.resetPointsIfEmpty(state)
+                        saveAndRender("Hadiah ${r.name}")
                     }
                     .setNegativeButton("Batal", null).show()
             }.apply {
@@ -1412,9 +1414,10 @@ class HabitActivity : AppCompatActivity() {
             col.addView(btn("hapus habit", palette.surface, palette.danger, palette.danger) {
                 AlertDialog.Builder(this)
                     .setTitle("Hapus habit?")
-                    .setMessage("${existing.name} dihapus. Poin yang sudah didapat tetap.")
+                    .setMessage("${existing.name} dihapus. Kalau habit dan hadiah habis semua, poin dan riwayatnya ikut reset.")
                     .setPositiveButton("Hapus") { _, _ ->
                         state.habits.remove(existing)
+                        HabitStore.resetPointsIfEmpty(state)
                         page = "Hari Ini"; saveAndRender(existing.name)
                     }
                     .setNegativeButton("Batal", null).show()

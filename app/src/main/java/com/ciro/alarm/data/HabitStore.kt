@@ -113,7 +113,8 @@ object HabitStore {
         val state = if (raw == null) seed() else runCatching { fromJson(JSONObject(raw)) }
             .getOrElse { seed() }
         val changed = processRollover(state)
-        if (raw == null || changed) save(ctx, state, null)
+        val reset = resetPointsIfEmpty(state)
+        if (raw == null || changed || reset) save(ctx, state, null)
         return state
     }
 
@@ -133,6 +134,20 @@ object HabitStore {
         val state = fromJson(obj)
         state.lastProcessedDay = startOfDay(System.currentTimeMillis()) - 86_400_000L
         prefs(ctx).edit().putString(KEY, toJson(state).toString()).apply()
+    }
+
+    /**
+     * Hapus semua habit + semua hadiah = poin ikut reset:
+     * saldo, total didapat/dibelanjakan/denda, dan riwayat poin balik 0.
+     */
+    fun resetPointsIfEmpty(state: HabitState): Boolean {
+        if (state.habits.isNotEmpty() || state.rewards.isNotEmpty()) return false
+        if (state.balance == 0 && state.totalEarned == 0 && state.totalSpent == 0 &&
+            state.totalPenalty == 0 && state.history.isEmpty()) return false
+        state.balance = 0; state.totalEarned = 0
+        state.totalSpent = 0; state.totalPenalty = 0
+        state.history.clear()
+        return true
     }
 
     // ---------- poin ----------
@@ -156,6 +171,7 @@ object HabitStore {
     fun taskDoneChanged(ctx: Context, title: String, done: Boolean) {
         if (suppressTaskPoints) return
         val state = load(ctx)
+        if (state.habits.isEmpty() && state.rewards.isEmpty()) return
         addPoints(state, if (done) "task selesai: $title" else "task dibuka lagi: $title",
             if (done) PTS_TASK else -PTS_TASK)
         save(ctx, state, null) // backup diurus upsertTask pemanggil
