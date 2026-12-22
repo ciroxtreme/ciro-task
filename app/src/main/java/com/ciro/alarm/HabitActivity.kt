@@ -1220,34 +1220,35 @@ class HabitActivity : AppCompatActivity() {
         }
         var downX = 0f; var downY = 0f; var dragging = false
         val wrap = object : FrameLayout(this) {
-            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; dragging = false }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = ev.x - downX; val dy = ev.y - downY
-                        if (!dragging && dx < -dp(14) &&
-                            kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
+                        if (!dragging && dx < -dp(10) &&
+                            kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
                             dragging = true
                             parent?.requestDisallowInterceptTouchEvent(true)
+                            val cancel = MotionEvent.obtain(ev)
+                            cancel.action = MotionEvent.ACTION_CANCEL
+                            super.dispatchTouchEvent(cancel)
+                            cancel.recycle()
+                        }
+                        if (dragging) {
+                            cardView.translationX = dx.coerceIn(-width.toFloat(), 0f)
                             return true
                         }
                     }
-                }
-                return false
-            }
-            override fun onTouchEvent(ev: MotionEvent): Boolean {
-                when (ev.actionMasked) {
-                    MotionEvent.ACTION_MOVE -> if (dragging) {
-                        cardView.translationX = (ev.x - downX).coerceIn(-width.toFloat(), 0f)
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        if (cardView.translationX < -width * 0.45f) {
-                            editingReward = r; formInputs.clear(); page = "FormHadiah"; renderAll()
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                        if (cardView.translationX < -width * 0.4f) {
+                            editingReward = r; formInputs.clear()
+                            page = "FormHadiah"; renderAll()
                         } else cardView.animate().translationX(0f).setDuration(160).start()
                         dragging = false
+                        return true
                     }
                 }
-                return true
+                return super.dispatchTouchEvent(ev)
             }
         }
         wrap.layoutParams = LinearLayout.LayoutParams(
