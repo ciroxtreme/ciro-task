@@ -562,28 +562,57 @@ class HabitActivity : AppCompatActivity() {
         return wrap
     }
 
+    private fun terminalDialog(title: String, body: String,
+                               positive: String, danger: Boolean = false,
+                               onPositive: () -> Unit) {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.border, dp(1))
+        }
+        col.addView(tv(title, 14f, palette.accent, true))
+        col.addView(tv(body, 12f, palette.fg).apply { setPadding(0, dp(10), 0, dp(14)) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        lateinit var dialog: AlertDialog
+        row.addView(btn("batal", palette.surface, palette.fgMuted, palette.border) {
+            dialog.dismiss(); renderAll()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        })
+        row.addView(btn(positive, palette.surface,
+            if (danger) palette.danger else palette.accent,
+            if (danger) palette.danger else palette.accent) {
+            dialog.dismiss(); onPositive()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { setMargins(dp(8), 0, 0, 0) }
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        })
+        col.addView(row)
+        dialog = AlertDialog.Builder(this).setView(col).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+    }
+
     private fun confirmDeleteHabit(h: HabitItem) {
-        AlertDialog.Builder(this)
-            .setTitle("Hapus habit?")
-            .setMessage("${h.name} dihapus. Kalau habit dan hadiah habis semua, poin dan riwayatnya ikut reset.")
-            .setPositiveButton("Hapus") { _, _ ->
-                state.habits.remove(h)
-                HabitStore.resetPointsIfEmpty(state)
-                saveAndRender(h.name); toast("${h.name} dihapus")
-            }
-            .setNegativeButton("Batal") { _, _ -> renderAll() }
-            .show()
+        terminalDialog("$ hapus habit?",
+            "${h.name} dihapus. Kalau habit dan hadiah habis semua, poin dan riwayatnya ikut reset.",
+            "hapus", danger = true) {
+            state.habits.remove(h)
+            HabitStore.resetPointsIfEmpty(state)
+            saveAndRender(h.name); toast("${h.name} dihapus")
+        }
     }
 
     private fun showHabitLog(h: HabitItem) {
         val fmt = SimpleDateFormat("d MMM yyyy HH:mm", Locale("id", "ID"))
         val lines = h.events.sortedByDescending { it.time }
-            .joinToString("\n") { "${fmt.format(Date(it.time))} — ${it.label}" }
-        AlertDialog.Builder(this)
-            .setTitle("Log ${h.name}")
-            .setMessage(if (lines.isEmpty()) "Belum ada log. Checkin, gagal, kambuh ditahan, target, dan skip bakal tercatat di sini." else lines)
-            .setPositiveButton("Tutup") { _, _ -> renderAll() }
-            .show()
+            .joinToString("\n") { "> ${fmt.format(Date(it.time))} — ${it.label}" }
+        terminalDialog("$ tail -f log ${h.name}",
+            if (lines.isEmpty()) "// belum ada log. checkin, gagal, kambuh ditahan, target, dan skip bakal tercatat di sini."
+            else lines,
+            "tutup") { renderAll() }
     }
 
     private fun weekRow(h: HabitItem): LinearLayout {
