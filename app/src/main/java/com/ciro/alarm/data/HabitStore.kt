@@ -16,6 +16,8 @@ import java.util.UUID
  */
 data class HabitSub(val name: String, var count: Int = 0)
 
+data class HabitEvent(val time: Long, val label: String)
+
 data class HabitItem(
     val id: String = UUID.randomUUID().toString(),
     var name: String,
@@ -46,7 +48,9 @@ data class HabitItem(
     var milestonesAwarded: MutableSet<Int> = mutableSetOf(),
     var soberDaysAwarded: Int = 0, // hari bersih yang poin 24 jamnya sudah diberikan
     // riwayat: awal hari -> 1 tercapai/check-in, 2 skip
-    var history: MutableMap<Long, Int> = mutableMapOf()
+    var history: MutableMap<Long, Int> = mutableMapOf(),
+    // log kejadian: checkin, gagal, kambuh ditahan, target, skip
+    var events: MutableList<HabitEvent> = mutableListOf()
 ) {
     fun isSober() = type == "sober"
     fun cleanMillis(now: Long = System.currentTimeMillis()): Long =
@@ -97,6 +101,10 @@ object HabitStore {
         "sekali" -> state.ptsSekali; "hitung" -> state.ptsHitung
         "durasi" -> state.ptsDurasi; "subtask" -> state.ptsSubtask
         else -> state.ptsCheckin
+    }
+    fun logEvent(h: HabitItem, label: String) {
+        h.events.add(HabitEvent(System.currentTimeMillis(), label))
+        if (h.events.size > 500) h.events.subList(0, h.events.size - 500).clear()
     }
     const val PTS_TASK = 5
     const val PTS_CHECKIN = 15
@@ -398,6 +406,11 @@ object HabitStore {
                     put("history", JSONObject().apply {
                         h.history.forEach { (k, v) -> put(k.toString(), v) }
                     })
+                    put("events", JSONArray().apply {
+                        h.events.forEach { e -> put(JSONObject().apply {
+                            put("time", e.time); put("label", e.label)
+                        }) }
+                    })
                 })
             }
         })
@@ -476,7 +489,15 @@ object HabitStore {
                     .coerceAtLeast(0) / 86_400_000L).toInt(),
                 milestonesAwarded = (0 until msArr.length())
                     .map { msArr.optInt(it) }.toMutableSet(),
-                history = hist
+                history = hist,
+                events = run {
+                    val arr = h.optJSONArray("events") ?: JSONArray()
+                    (0 until arr.length()).mapNotNull { j ->
+                        arr.optJSONObject(j)?.let {
+                            HabitEvent(it.optLong("time", 0L), it.optString("label", ""))
+                        }
+                    }.toMutableList()
+                }
             ))
         }
         val rewards = o.optJSONArray("rewards") ?: JSONArray()

@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -414,7 +415,9 @@ class HabitActivity : AppCompatActivity() {
 
     /** Setelah progress habit berubah: poin/rantai + sinkron task terhubung. */
     private fun afterProgress(h: HabitItem) {
+        val wasAwarded = h.awarded
         val msg = HabitStore.evaluateTarget(state, h)
+        if (!wasAwarded && h.awarded) HabitStore.logEvent(h, "target tercapai")
         if (HabitStore.reached(h)) syncLinkedToTask(h)
         saveAndRender(h.name)
         if (msg != null) toast(msg)
@@ -490,8 +493,97 @@ class HabitActivity : AppCompatActivity() {
         if (habits.isEmpty()) {
             col.addView(tv("// belum ada habit. pencet + habit buat mulai.", 12f, palette.fgMuted))
         }
-        habits.forEach { h -> col.addView(if (h.isSober()) soberCard(h) else habitCard(h)) }
+        habits.forEach { h -> col.addView(swipeWrap(h, if (h.isSober()) soberCard(h) else habitCard(h))) }
         return pageScroll(col)
+    }
+
+    /** Geser kartu setengah: kiri = Hapus (konfirmasi), kanan = Log. */
+    private fun swipeWrap(h: HabitItem, cardView: View): View {
+        val menuW = dp(96)
+        (cardView.layoutParams as? LinearLayout.LayoutParams)?.setMargins(0, 0, 0, 0)
+        val logBtn = tv("Log", 13f, palette.accent, true).apply {
+            gravity = Gravity.CENTER
+            TerminalTheme.applySharpBorder(this, palette.surfaceAlt, palette.accent, dp(1))
+            layoutParams = FrameLayout.LayoutParams(menuW, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.START)
+            setOnClickListener { showHabitLog(h) }
+        }
+        val delBtn = tv("Hapus", 13f, palette.danger, true).apply {
+            gravity = Gravity.CENTER
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.danger, dp(1))
+            layoutParams = FrameLayout.LayoutParams(menuW, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.END)
+            setOnClickListener { confirmDeleteHabit(h) }
+        }
+        var downX = 0f; var downY = 0f; var startTx = 0f; var dragging = false
+        val wrap = object : FrameLayout(this) {
+            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = ev.x; downY = ev.y; startTx = cardView.translationX
+                        dragging = false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = ev.x - downX; val dy = ev.y - downY
+                        if (!dragging && kotlin.math.abs(dx) > dp(14) &&
+                            kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
+                            dragging = true
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                            return true
+                        }
+                    }
+                }
+                return false
+            }
+            override fun onTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> if (dragging) {
+                        cardView.translationX = (startTx + ev.x - downX)
+                            .coerceIn(-menuW.toFloat(), menuW.toFloat())
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val tx = cardView.translationX
+                        val target = when {
+                            tx < -menuW / 2f -> -menuW.toFloat()
+                            tx > menuW / 2f -> menuW.toFloat()
+                            else -> 0f
+                        }
+                        cardView.animate().translationX(target).setDuration(160).start()
+                        dragging = false
+                    }
+                }
+                return true
+            }
+        }
+        wrap.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { setMargins(0, 0, 0, dp(10)) }
+        wrap.addView(logBtn); wrap.addView(delBtn); wrap.addView(cardView)
+        return wrap
+    }
+
+    private fun confirmDeleteHabit(h: HabitItem) {
+        AlertDialog.Builder(this)
+            .setTitle("Hapus habit?")
+            .setMessage("${h.name} dihapus. Kalau habit dan hadiah habis semua, poin dan riwayatnya ikut reset.")
+            .setPositiveButton("Hapus") { _, _ ->
+                state.habits.remove(h)
+                HabitStore.resetPointsIfEmpty(state)
+                saveAndRender(h.name); toast("${h.name} dihapus")
+            }
+            .setNegativeButton("Batal") { _, _ -> renderAll() }
+            .show()
+    }
+
+    private fun showHabitLog(h: HabitItem) {
+        val fmt = SimpleDateFormat("d MMM yyyy HH:mm", Locale("id", "ID"))
+        val lines = h.events.sortedByDescending { it.time }
+            .joinToString("\n") { "${fmt.format(Date(it.time))} — ${it.label}" }
+        AlertDialog.Builder(this)
+            .setTitle("Log ${h.name}")
+            .setMessage(if (lines.isEmpty()) "Belum ada log. Checkin, gagal, kambuh ditahan, target, dan skip bakal tercatat di sini." else lines)
+            .setPositiveButton("Tutup") { _, _ -> renderAll() }
+            .show()
     }
 
     private fun weekRow(h: HabitItem): LinearLayout {
@@ -647,6 +739,7 @@ class HabitActivity : AppCompatActivity() {
         if (!done && h.skipDay != today) {
             foot.addView(btn("skip", palette.surface, palette.fgMuted, palette.border) {
                 h.skipDay = today; h.history[today] = 2
+                HabitStore.logEvent(h, "skip")
                 saveAndRender(h.name); toast("skip hari ini — rantai beku, tanpa denda")
             }.apply { setPadding(dp(8), dp(4), dp(8), dp(4)) })
         }
@@ -796,6 +889,7 @@ class HabitActivity : AppCompatActivity() {
         }
         btnRow.addView(btn("kambuh", palette.surfaceAlt, palette.accent, palette.accent) {
             h.urgeCount += 1
+            HabitStore.logEvent(h, "kambuh ditahan")
             HabitStore.addPoints(state, "menahan kambuh: ${h.name}", HabitStore.PTS_URGE)
             val tip = urgeTips[urgeTipIdx % urgeTips.size]; urgeTipIdx += 1
             saveAndRender(h.name)
@@ -842,11 +936,13 @@ class HabitActivity : AppCompatActivity() {
         if (h.checkinDay == today) {
             h.checkinDay = 0L
             if (h.history[today] == 1) h.history.remove(today)
+            HabitStore.logEvent(h, "checkin dibuka lagi")
             HabitStore.addPoints(state, "check-in dibuka lagi: ${h.name}", -state.ptsCheckin)
             saveAndRender(h.name); toast("check-in dibuka, poin ditarik")
         } else {
             h.checkinDay = today
             h.history[today] = 1
+            HabitStore.logEvent(h, "checkin bersih")
             HabitStore.addPoints(state, "check-in bersih: ${h.name}", state.ptsCheckin)
             saveAndRender(h.name); toast("[x] bersih hari ini +${state.ptsCheckin} poin")
         }
@@ -867,6 +963,7 @@ class HabitActivity : AppCompatActivity() {
             .setPositiveButton("Reset") { _, _ ->
                 h.soberRecord = maxOf(h.soberRecord, days)
                 h.relapseCount += 1
+                HabitStore.logEvent(h, "gagal (reset dari $days hari)")
                 h.soberStart = System.currentTimeMillis()
                 h.soberDaysAwarded = 0
                 h.checkinDay = 0L
