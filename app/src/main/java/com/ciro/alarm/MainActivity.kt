@@ -627,7 +627,7 @@ class MainActivity : AppCompatActivity() {
                     subtasks = t.subtasks.map {
                         it.copy(id = java.util.UUID.randomUUID().toString(), isDone = false)
                     },
-                    isDone = false, wontDo = false,
+                    isDone = false, wontDo = false, archived = false,
                     snoozeUntilMillis = 0L, completedAtMillis = 0L,
                     createdAtMillis = System.currentTimeMillis()
                 )
@@ -1611,10 +1611,10 @@ class MainActivity : AppCompatActivity() {
     /** Task "Next": belum selesai/SKIP, berjam, jatuh tempo mendatang
      *  paling dekat. Yang sudah lewat bukan Next (itu terlewat). */
     private fun isNextTask(t: TaskItem): Boolean {
-        if (t.isDone || t.wontDo || t.dateMillis <= 0 || t.timeHour < 0) return false
+        if (t.isDone || t.wontDo || t.archived || t.dateMillis <= 0 || t.timeHour < 0) return false
         val now = System.currentTimeMillis()
         fun dueOf(x: TaskItem): Long? {
-            if (x.isDone || x.wontDo || x.dateMillis <= 0 || x.timeHour < 0) return null
+            if (x.isDone || x.wontDo || x.archived || x.dateMillis <= 0 || x.timeHour < 0) return null
             return Calendar.getInstance().apply {
                 timeInMillis = x.dateMillis
                 set(Calendar.HOUR_OF_DAY, x.timeHour)
@@ -2162,7 +2162,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Semua kejadian pengulangan di rentang hari, urut tanggal lalu jam. */
     private fun calOccurrencesRaw(fromDay: Long, toDay: Long): List<CalOcc> =
-        repo.getTasks().flatMap { t ->
+        repo.getTasks().filter { !it.archived }.flatMap { t ->
             t.occurrencesBetween(fromDay, toDay).map { day ->
                 CalOcc(t, day, day == startOfDay(t.dateMillis))
             }
@@ -3393,7 +3393,7 @@ class MainActivity : AppCompatActivity() {
         val tasks = repo.getTasks().filter {
             query.isEmpty() || it.title.contains(query, true) || it.notes.contains(query, true)
         }
-        val running = tasks.filter { !it.isDone }
+        val running = tasks.filter { !it.isDone && !it.archived }
         val done = tasks.filter { it.isDone }
 
         fun sectionBox(topMargin: Int = 8): LinearLayout = LinearLayout(this).apply {
@@ -4817,7 +4817,7 @@ class MainActivity : AppCompatActivity() {
         // ----- WIDGET --STDOUT -----
         val widgetBody = collapsibleSection(box, "widget", "widget --stdout", null)
         // Tanpa tanggal urut paling belakang di widget, bukan epoch.
-        val upcoming = tasks.filter { !it.isDone }
+        val upcoming = tasks.filter { !it.isDone && !it.archived }
             .sortedBy { if (it.dateMillis > 0) it.dateMillis else Long.MAX_VALUE }
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun widgetBox(dark: Boolean): LinearLayout = LinearLayout(this).apply {

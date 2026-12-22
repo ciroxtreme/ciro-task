@@ -83,7 +83,7 @@ object AlarmScheduler {
         if (task != null) {
             val now = System.currentTimeMillis()
             val due = if (task.dateMillis > 0L) dueMillis(task) else 0L
-            val early = !task.isDone && !task.wontDo && due > now &&
+            val early = !task.isDone && !task.wontDo && !task.archived && due > now &&
                 task.reminderMinutes > 0 &&
                 (task.reminderEnabled || task.constantReminder)
             val rings = readSecondRings(context)
@@ -97,7 +97,7 @@ object AlarmScheduler {
 
     /** Trigger pengingat task, atau null kalau tidak perlu / sudah lewat. */
     fun triggerMillis(task: TaskItem, now: Long = System.currentTimeMillis()): Long? {
-        if (task.isDone || task.wontDo) return null
+        if (task.isDone || task.wontDo || task.archived) return null
         if (task.dateMillis <= 0L) return null // tanpa tanggal: tidak ada alarm
         if (!task.reminderEnabled && !task.constantReminder) return null
         val beforeMin = if (task.reminderMinutes >= 0) task.reminderMinutes else 0
@@ -138,14 +138,14 @@ object AlarmScheduler {
         val rings = readSecondRings(context)
         val validRings = rings.filter { (id, at) ->
             val t = tasks.firstOrNull { it.id == id }
-            t != null && at > now && !t.isDone && !t.wontDo &&
+            t != null && at > now && !t.isDone && !t.wontDo && !t.archived &&
                 t.reminderMinutes > 0 && dueMillis(t) == at
         }
         if (validRings != rings) writeSecondRings(context, validRings)
         // Snooze mendatang ikut jadi kandidat trigger, biar hitung ulang
         // (mis. app dibuka) tidak menimpa alarm tunda yang sedang jalan.
         val next = tasks.mapNotNull { t ->
-            val snooze = t.snoozeUntilMillis.takeIf { it > now && !t.isDone && !t.wontDo }
+            val snooze = t.snoozeUntilMillis.takeIf { it > now && !t.isDone && !t.wontDo && !t.archived }
             val trigger = listOfNotNull(triggerMillis(t, now), snooze, validRings[t.id])
                 .minOrNull()
             trigger?.let { t to it }

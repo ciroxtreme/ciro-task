@@ -508,7 +508,7 @@ fun scheduleConflicts(
     val wanted = days.map { startOfDay(it) }.distinct().sorted()
     val out = mutableListOf<Pair<TaskItem, Long>>()
     for (t in tasks) {
-        if (t.id == excludeId || t.isDone || t.wontDo) continue
+        if (t.id == excludeId || t.isDone || t.wontDo || t.archived) continue
         if (t.timeHour != hour || t.timeMinute != minute) continue
         val occ = t.occurrencesBetween(wanted.first(), wanted.last()).toSet()
         for (d in wanted) if (d in occ) out.add(t to d)
