@@ -202,14 +202,8 @@ object HabitStore {
     /** Saat habit menyelesaikan task terhubungnya, jangan dobel poin. */
     @Volatile var suppressTaskPoints: Boolean = false
 
-    /** Task selesai +5 / dibuka lagi -5 (dipanggil TaskRepository). */
+    /** Task tidak dapat poin — poin cuma dari habit. */
     fun taskDoneChanged(ctx: Context, title: String, done: Boolean) {
-        if (suppressTaskPoints) return
-        val state = load(ctx)
-        if (state.habits.isEmpty() && state.rewards.isEmpty()) return
-        addPoints(state, if (done) "task selesai: $title" else "task dibuka lagi: $title",
-            if (done) PTS_TASK else -PTS_TASK)
-        save(ctx, state, null) // backup diurus upsertTask pemanggil
     }
 
     // ---------- periode & target ----------
