@@ -77,7 +77,7 @@ data class HabitState(
     var penaltyMissOn: Boolean = true,
     var penaltyMiss: Int = 20,
     var ptsCheckin: Int = 15, // poin check-in bersih (bisa diatur)
-    var pts24h: Int = 10, // poin tiap lewat 24 jam bersih (bisa diatur)
+    var pts24h: Int = 20, // poin tiap lewat 24 jam bersih (bisa diatur)
     var lastProcessedDay: Long = 0L,
     val habits: MutableList<HabitItem> = mutableListOf(),
     val rewards: MutableList<RewardItem> = mutableListOf(),
@@ -419,7 +419,7 @@ object HabitStore {
             penaltyMissOn = o.optBoolean("penaltyMissOn", true),
             penaltyMiss = o.optInt("penaltyMiss", 20),
             ptsCheckin = o.optInt("ptsCheckin", 15),
-            pts24h = o.optInt("pts24h", 10),
+            pts24h = o.optInt("pts24h", 20),
             lastProcessedDay = o.optLong("lastProcessedDay", 0L)
         )
         val habits = o.optJSONArray("habits") ?: JSONArray()
