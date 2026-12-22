@@ -102,6 +102,22 @@ object HabitStore {
         "durasi" -> state.ptsDurasi; "subtask" -> state.ptsSubtask
         else -> state.ptsCheckin
     }
+    /** Sistem beku: belum check-in hari ini -> jam berhenti di tengah malam. */
+    fun lastActiveDay(h: HabitItem): Long {
+        val hist = h.history.filterValues { it == 1 }.keys.maxOrNull() ?: 0L
+        return maxOf(h.checkinDay, hist, startOfDay(h.soberStart))
+    }
+    fun isFrozen(h: HabitItem, now: Long = System.currentTimeMillis()): Boolean =
+        h.isSober() && h.soberStart > 0 && h.checkinDay < startOfDay(now) &&
+            startOfDay(h.soberStart) < startOfDay(now)
+    fun displayMillis(h: HabitItem, now: Long = System.currentTimeMillis()): Long =
+        if (isFrozen(h, now)) (startOfDay(now) - h.soberStart).coerceAtLeast(0)
+        else h.cleanMillis(now)
+    /** Sisa hari kesempatan check-in sebelum gagal otomatis (maks 5 hari). */
+    fun freezeDaysLeft(h: HabitItem, now: Long = System.currentTimeMillis()): Int {
+        val missed = ((startOfDay(now) - lastActiveDay(h)) / 86_400_000L).toInt()
+        return (6 - missed).coerceAtLeast(0)
+    }
     fun logEvent(h: HabitItem, label: String) {
         h.events.add(HabitEvent(System.currentTimeMillis(), label))
         if (h.events.size > 500) h.events.subList(0, h.events.size - 500).clear()
@@ -288,6 +304,24 @@ object HabitStore {
         if (state.lastProcessedDay != today - 86_400_000L) {
             state.lastProcessedDay = today - 86_400_000L
             changed = true
+        }
+        // Gagal otomatis: lewat 5 hari belum check-in.
+        for (h in state.habits.filter { it.isSober() && it.soberStart > 0 }) {
+            val missed = ((today - lastActiveDay(h)) / 86_400_000L).toInt()
+            if (missed > 5) {
+                h.soberRecord = maxOf(h.soberRecord, h.cleanDays())
+                h.relapseCount += 1
+                logEvent(h, "gagal otomatis (5 hari belum checkin)")
+                if (state.penaltyRelapseOn && state.penaltyRelapse > 0)
+                    addPoints(state, "denda gagal otomatis: ${h.name}",
+                        -state.penaltyRelapse, penalty = true)
+                h.soberStart = System.currentTimeMillis()
+                h.soberDaysAwarded = 0
+                h.checkinDay = 0L
+                h.milestonesAwarded.clear()
+                h.streak = 0
+                changed = true
+            }
         }
         // Milestone sober yang baru tercapai.
         for (h in state.habits.filter { it.isSober() }) {

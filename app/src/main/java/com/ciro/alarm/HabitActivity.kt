@@ -773,7 +773,7 @@ class HabitActivity : AppCompatActivity() {
 
     // ---------- sober ----------
     private fun soberClockText(h: HabitItem): String {
-        val ms = h.cleanMillis()
+        val ms = HabitStore.displayMillis(h)
         val days = ms / 86_400_000L
         val hh = (ms / 3_600_000L) % 24
         val mm = (ms / 60_000L) % 60
@@ -781,10 +781,14 @@ class HabitActivity : AppCompatActivity() {
         return "${days}h ${hh}j ${mm}m ${ss}d"
     }
 
+    private fun frozenLabel(h: HabitItem): String =
+        "❄ beku, belum check-in, sisa ${HabitStore.freezeDaysLeft(h)} hari ❄"
+
     private fun soberCard(h: HabitItem): View {
         val today = HabitStore.startOfDay(System.currentTimeMillis())
         val checkedIn = h.checkinDay == today
-        val days = h.cleanDays()
+        val days = (HabitStore.displayMillis(h) / 86_400_000L).toInt()
+        val frozen = HabitStore.isFrozen(h)
         val c = card()
         // Kepala
         val head = LinearLayout(this).apply {
@@ -825,21 +829,28 @@ class HabitActivity : AppCompatActivity() {
         head.setOnClickListener(toggleMode)
         mid.setOnClickListener(toggleMode)
         if (h.id in compactHabitIds) {
-            val clock = tv(soberClockText(h), 17f, palette.accent, true).apply {
+            val clock = tv(soberClockText(h), 17f,
+                if (frozen) 0xFFA5F3FC.toInt() else palette.accent, true).apply {
                 setPadding(0, dp(8), 0, 0)
             }
             soberClocks.add(h to clock)
             c.addView(clock)
+            if (frozen) c.addView(tv(frozenLabel(h), 10.5f, 0xFFA5F3FC.toInt()))
             c.addView(tv("check-in hari ini " + if (checkedIn) "[x] bersih" else "[ ] belum" +
                 " · klik kartu buat detail", 10.5f, palette.fgMuted))
             return c
         }
 
-        val clock = tv(soberClockText(h), 21f, palette.accent, true).apply {
+        val clock = tv(soberClockText(h), 21f,
+            if (frozen) 0xFFA5F3FC.toInt() else palette.accent, true).apply {
             setPadding(0, dp(10), 0, 0)
         }
         soberClocks.add(h to clock)
         c.addView(clock)
+        if (frozen) c.addView(tv("❄  ❄  ❄  ❄  ❄", 13f, 0xFFA5F3FC.toInt()).apply {
+            gravity = Gravity.CENTER
+        })
+        if (frozen) c.addView(tv(frozenLabel(h), 11f, 0xFFA5F3FC.toInt()))
 
         // --milestone
         val next = HabitStore.MILESTONES.firstOrNull { days < it.first }
