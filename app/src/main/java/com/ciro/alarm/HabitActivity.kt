@@ -605,14 +605,133 @@ class HabitActivity : AppCompatActivity() {
         }
     }
 
+    /** Tanya teknik/penyebab: pilihan cepat + isi sendiri, boleh lewati. */
+    private fun askNote(title: String, question: String, options: List<String>,
+                        initial: String = "", onDone: (String) -> Unit) {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.border, dp(1))
+        }
+        col.addView(tv(title, 14f, palette.accent, true))
+        col.addView(tv(question, 12f, palette.fg).apply { setPadding(0, dp(8), 0, dp(10)) })
+        val input = EditText(this).apply {
+            hint = "atau tulis sendiri…"
+            setText(initial)
+            TerminalTheme.styleText(this, palette.fg, 12f)
+            setHintTextColor(palette.fgMuted)
+            TerminalTheme.applySharpBorder(this, palette.surfaceAlt, palette.border, dp(1))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+        var row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        options.forEachIndexed { i, opt ->
+            if (i % 3 == 0 && i > 0) { col.addView(row); row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, dp(6), 0, 0) } } }
+            row.addView(btn(opt, palette.surface, palette.fg, palette.border) {
+                input.setText(opt); input.setSelection(opt.length)
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { if (i % 3 > 0) setMargins(dp(6), 0, 0, 0) }
+                setPadding(dp(6), dp(8), dp(6), dp(8))
+            })
+        }
+        col.addView(row)
+        col.addView(input.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, dp(10), 0, 0) }
+        })
+        lateinit var dialog: AlertDialog
+        val btns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, dp(12), 0, 0) }
+        }
+        btns.addView(btn("lewati", palette.surface, palette.fgMuted, palette.border) {
+            dialog.dismiss(); onDone("")
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        })
+        btns.addView(btn("simpan", palette.surface, palette.accent, palette.accent) {
+            dialog.dismiss(); onDone(input.text.toString().trim())
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { setMargins(dp(8), 0, 0, 0) }
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        })
+        col.addView(btns)
+        dialog = AlertDialog.Builder(this).setView(col).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+    }
+
     private fun showHabitLog(h: HabitItem) {
         val fmt = SimpleDateFormat("d MMM yyyy HH:mm", Locale("id", "ID"))
-        val lines = h.events.sortedByDescending { it.time }
-            .joinToString("\n") { "> ${fmt.format(Date(it.time))} — ${it.label}" }
-        terminalDialog("$ tail -f log ${h.name}",
-            if (lines.isEmpty()) "// belum ada log. checkin, gagal, kambuh ditahan, target, dan skip bakal tercatat di sini."
-            else lines,
-            "tutup") { renderAll() }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.border, dp(1))
+        }
+        col.addView(tv("$ tail -f log ${h.name}", 14f, palette.accent, true))
+        col.addView(tv("// ketuk baris buat edit catatannya", 10.5f, palette.fgMuted)
+            .apply { setPadding(0, dp(6), 0, dp(8)) })
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (h.events.isEmpty()) list.addView(tv(
+            "// belum ada log. checkin, gagal, kambuh ditahan, target, dan skip bakal tercatat di sini.",
+            12f, palette.fg))
+        lateinit var dialog: AlertDialog
+        h.events.sortedByDescending { it.time }.forEach { e ->
+            val label = when {
+                e.label.startsWith("kambuh") -> "teknik"
+                e.label.startsWith("gagal") -> "penyebab"
+                else -> "catatan"
+            }
+            list.addView(tv("> ${fmt.format(Date(e.time))} — ${e.label}" +
+                if (e.note.isNotEmpty()) "\n  $label: ${e.note}" else "\n  $label: (kosong, ketuk buat isi)",
+                12f, palette.fg).apply {
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                TerminalTheme.applySharpBorder(this, palette.surfaceAlt, palette.border, dp(1))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 0, 0, dp(6)) }
+                setOnClickListener {
+                    dialog.dismiss()
+                    val opts = when {
+                        e.label.startsWith("kambuh") -> listOf("napas pelan", "jalan keluar",
+                            "minum air", "mandi", "chat teman", "main game", "tidur")
+                        e.label.startsWith("gagal") -> listOf("stres", "bosan", "diajak teman",
+                            "lagi sendirian", "capek", "penasaran")
+                        else -> emptyList()
+                    }
+                    askNote("$ edit log", "$label — ${e.label}", opts, e.note) { note ->
+                        e.note = note
+                        saveAndRender(h.name)
+                        showHabitLog(h)
+                    }
+                }
+            })
+        }
+        col.addView(ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(360))
+            addView(list)
+        })
+        col.addView(btn("tutup", palette.surface, palette.accent, palette.accent) {
+            dialog.dismiss(); renderAll()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, dp(10), 0, 0) }
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        })
+        dialog = AlertDialog.Builder(this).setView(col).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
     }
 
     private fun weekRow(h: HabitItem): LinearLayout {
@@ -930,12 +1049,16 @@ class HabitActivity : AppCompatActivity() {
             ).apply { setMargins(0, dp(8), 0, 0) }
         }
         btnRow.addView(btn("kambuh", palette.surfaceAlt, palette.accent, palette.accent) {
-            h.urgeCount += 1
-            HabitStore.logEvent(h, "kambuh ditahan")
-            HabitStore.addPoints(state, "menahan kambuh: ${h.name}", HabitStore.PTS_URGE)
-            val tip = urgeTips[urgeTipIdx % urgeTips.size]; urgeTipIdx += 1
-            saveAndRender(h.name)
-            toast("kambuh ditahan +${HabitStore.PTS_URGE} poin · $tip")
+            askNote("$ kambuh ditahan", "pulihnya pakai teknik apa?",
+                listOf("napas pelan", "jalan keluar", "minum air", "mandi",
+                    "chat teman", "main game", "tidur")) { note ->
+                h.urgeCount += 1
+                HabitStore.logEvent(h, "kambuh ditahan", note)
+                HabitStore.addPoints(state, "menahan kambuh: ${h.name}", HabitStore.PTS_URGE)
+                val tip = urgeTips[urgeTipIdx % urgeTips.size]; urgeTipIdx += 1
+                saveAndRender(h.name)
+                toast("kambuh ditahan +${HabitStore.PTS_URGE} poin · $tip")
+            }
         }.apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -991,6 +1114,12 @@ class HabitActivity : AppCompatActivity() {
     }
 
     private fun confirmRelapse(h: HabitItem) {
+        askNote("$ gagal", "gagal karena apa?",
+            listOf("stres", "bosan", "diajak teman", "lagi sendirian",
+                "capek", "penasaran")) { note -> doRelapse(h, note) }
+    }
+
+    private fun doRelapse(h: HabitItem, note: String) {
         val days = h.cleanDays()
         val penalty = if (state.penaltyRelapseOn)
             minOf(state.balance, state.penaltyRelapse) else 0
@@ -1005,7 +1134,7 @@ class HabitActivity : AppCompatActivity() {
             .setPositiveButton("Reset") { _, _ ->
                 h.soberRecord = maxOf(h.soberRecord, days)
                 h.relapseCount += 1
-                HabitStore.logEvent(h, "gagal (reset dari $days hari)")
+                HabitStore.logEvent(h, "gagal (reset dari $days hari)", note)
                 h.soberStart = System.currentTimeMillis()
                 h.soberDaysAwarded = 0
                 h.checkinDay = 0L

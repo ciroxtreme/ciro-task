@@ -16,7 +16,7 @@ import java.util.UUID
  */
 data class HabitSub(val name: String, var count: Int = 0)
 
-data class HabitEvent(val time: Long, val label: String)
+data class HabitEvent(val time: Long, val label: String, var note: String = "")
 
 data class HabitItem(
     val id: String = UUID.randomUUID().toString(),
@@ -118,8 +118,8 @@ object HabitStore {
         val missed = ((startOfDay(now) - lastActiveDay(h)) / 86_400_000L).toInt()
         return (6 - missed).coerceAtLeast(0)
     }
-    fun logEvent(h: HabitItem, label: String) {
-        h.events.add(HabitEvent(System.currentTimeMillis(), label))
+    fun logEvent(h: HabitItem, label: String, note: String = "") {
+        h.events.add(HabitEvent(System.currentTimeMillis(), label, note))
         if (h.events.size > 500) h.events.subList(0, h.events.size - 500).clear()
     }
     const val PTS_TASK = 5
@@ -442,7 +442,7 @@ object HabitStore {
                     })
                     put("events", JSONArray().apply {
                         h.events.forEach { e -> put(JSONObject().apply {
-                            put("time", e.time); put("label", e.label)
+                            put("time", e.time); put("label", e.label); put("note", e.note)
                         }) }
                     })
                 })
@@ -460,7 +460,7 @@ object HabitStore {
         put("history", JSONArray().apply {
             s.history.forEach { e ->
                 put(JSONObject().apply {
-                    put("time", e.time); put("label", e.label); put("amount", e.amount)
+                    put("time", e.time); put("label", e.label); put("note", e.note); put("amount", e.amount)
                 })
             }
         })
@@ -528,7 +528,7 @@ object HabitStore {
                     val arr = h.optJSONArray("events") ?: JSONArray()
                     (0 until arr.length()).mapNotNull { j ->
                         arr.optJSONObject(j)?.let {
-                            HabitEvent(it.optLong("time", 0L), it.optString("label", ""))
+                            HabitEvent(it.optLong("time", 0L), it.optString("label", ""), it.optString("note", ""))
                         }
                     }.toMutableList()
                 }
