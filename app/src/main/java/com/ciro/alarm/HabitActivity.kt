@@ -1936,8 +1936,9 @@ class HabitActivity : AppCompatActivity() {
             val price = text("rprice").toIntOrNull()?.coerceAtLeast(1) ?: 0
             if (name.isEmpty() || price <= 0) { toast("nama/harga hadiah belum bener"); return@btn }
             if (editing != null) {
-                editing.name = name; editing.icon = text("ricon").ifEmpty { "🎁" }
-                editing.price = price; editing.note = text("rnote")
+                val target = state.rewards.firstOrNull { it.id == editing.id } ?: editing
+                target.name = name; target.icon = text("ricon").ifEmpty { "🎁" }
+                target.price = price; target.note = text("rnote")
                 editingReward = null
             } else state.rewards.add(RewardItem(
                 name = name, icon = text("ricon").ifEmpty { "🎁" },
