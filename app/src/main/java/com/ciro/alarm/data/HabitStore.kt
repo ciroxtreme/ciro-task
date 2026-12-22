@@ -73,7 +73,7 @@ data class HabitState(
     var totalSpent: Int = 0,
     var totalPenalty: Int = 0,
     var penaltyRelapseOn: Boolean = true,
-    var penaltyRelapse: Int = 100,
+    var penaltyRelapse: Int = 10,
     var penaltyMissOn: Boolean = true,
     var penaltyMiss: Int = 20,
     var ptsSekali: Int = 10, // poin per tipe habit (bisa diatur sendiri-sendiri)
@@ -424,7 +424,7 @@ object HabitStore {
             balance = o.optInt("balance", 0), totalEarned = o.optInt("totalEarned", 0),
             totalSpent = o.optInt("totalSpent", 0), totalPenalty = o.optInt("totalPenalty", 0),
             penaltyRelapseOn = o.optBoolean("penaltyRelapseOn", true),
-            penaltyRelapse = o.optInt("penaltyRelapse", 100),
+            penaltyRelapse = o.optInt("penaltyRelapse", 10),
             penaltyMissOn = o.optBoolean("penaltyMissOn", true),
             penaltyMiss = o.optInt("penaltyMiss", 20),
             ptsSekali = o.optInt("ptsSekali", o.optInt("ptsHabit", 10)),
