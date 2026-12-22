@@ -685,7 +685,7 @@ class HabitActivity : AppCompatActivity() {
         val hh = (ms / 3_600_000L) % 24
         val mm = (ms / 60_000L) % 60
         val ss = (ms / 1000L) % 60
-        return "${days}h ${hh}j ${mm}m ${ss}d bersih"
+        return "${days}h ${hh}j ${mm}m ${ss}d"
     }
 
     private fun soberCard(h: HabitItem): View {
