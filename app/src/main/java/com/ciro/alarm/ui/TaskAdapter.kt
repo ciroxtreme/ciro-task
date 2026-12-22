@@ -957,7 +957,8 @@ class TaskAdapter(
         // Geser penuh tetap selesai/hapus.
         val swipePrefs = ctx.getSharedPreferences("ciro_task_settings", android.content.Context.MODE_PRIVATE)
         fun swipeSlot(side: String, index: Int, default: String): String =
-            (swipePrefs.getString("swipe_${side}_$index", default) ?: default).lowercase()
+            ((swipePrefs.getString("swipe_${side}_$index", default) ?: default).lowercase())
+                .let { if (it == "wontdo") "salin" else it }
         // Migrasi default lama geser kanan (selesai+tanggal, 2 slot) ke
         // default baru 3 slot: edit paling kiri, lalu selesai, tanggal.
         fun rightSwipeSlots(): List<String> {
@@ -1012,7 +1013,7 @@ class TaskAdapter(
         configureSwipeActions(
             h.rightActions,
             listOf(
-                swipeSlot("left", 0, "wontdo"),
+                swipeSlot("left", 0, "salin"),
                 swipeSlot("left", 1, "pin"),
                 swipeSlot("left", 2, "hapus")
             )

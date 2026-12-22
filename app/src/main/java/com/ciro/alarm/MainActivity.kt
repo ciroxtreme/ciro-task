@@ -4415,18 +4415,21 @@ class MainActivity : AppCompatActivity() {
         ).apply { setPadding(0, 0, 0, dp(4)) })
         val swipeOpts = listOf(
             "edit" to "Edit", "selesai" to "Selesai", "tanggal" to "Tanggal",
-            "pin" to "Pin", "wontdo" to "Tidak Akan Dilakukan",
-            "salin" to "Salin", "hapus" to "Hapus", "none" to "Kosong"
+            "pin" to "Pin", "salin" to "Salin",
+            "hapus" to "Hapus", "none" to "Kosong"
         )
         // Seimbang 3 lawan 3: geser kanan menu muncul di kiri dengan
         // Edit paling kiri; geser kiri menu muncul di kanan.
         val swipeDefaults = mapOf(
             "right" to listOf("edit", "selesai", "tanggal"),
-            "left" to listOf("wontdo", "pin", "hapus")
+            "left" to listOf("salin", "pin", "hapus")
         )
-        fun swipeSlotRaw(side: String, index: Int): String =
-            (prefs.getString("swipe_${side}_$index", swipeDefaults.getValue(side)[index])
+        fun swipeSlotRaw(side: String, index: Int): String {
+            val raw = (prefs.getString("swipe_${side}_$index", swipeDefaults.getValue(side)[index])
                 ?: swipeDefaults.getValue(side)[index]).lowercase()
+            // "Tidak Akan Dilakukan" diganti "Salin" (22 Des 2026).
+            return if (raw == "wontdo") "salin" else raw
+        }
         fun swipeSlot(side: String, index: Int): String {
             // Migrasi default lama geser kanan (selesai+tanggal, 2 slot)
             // ke default baru: edit + selesai + tanggal.
