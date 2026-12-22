@@ -1187,7 +1187,7 @@ class HabitActivity : AppCompatActivity() {
         }
 
         col.addView(sectionTitle("riwayat poin",
-            if (riwayatHidden) "[tersembunyi]" else "").apply {
+            if (riwayatHidden) "[disembunyikan · munculin]" else "[terbaru · sembunyiin]").apply {
             setOnClickListener { riwayatHidden = !riwayatHidden; renderAll() }
         })
         if (!riwayatHidden) col.addView(card().apply {
@@ -1260,8 +1260,8 @@ class HabitActivity : AppCompatActivity() {
         } else {
             c.addView(tv("kurang ${fmt(r.price - state.balance)} poin lagi", 11.5f, palette.fgMuted, true))
         }
-        if (hadiahEditMode) {
-            c.addView(btn("hapus hadiah", palette.surface, palette.danger, palette.danger) {
+        run {
+            c.addView(btn("rm hadiah", palette.surface, palette.danger, palette.danger) {
                 AlertDialog.Builder(this)
                     .setTitle("Hapus hadiah?")
                     .setMessage("${r.icon} ${r.name} dihapus dari katalog.")
@@ -1579,14 +1579,6 @@ class HabitActivity : AppCompatActivity() {
             addView(tv("// pengingat habit lewat task terhubung (alarm task yang sama). " +
                 "habit tanpa task terhubung tidak bunyi sendiri.",
                 10.5f, palette.fgMuted).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { setMargins(0, dp(8), 0, 0) }
-            })
-            addView(btn("atur denda poin — mode edit Hadiah",
-                palette.surface, palette.danger, palette.danger) {
-                page = "Hadiah"; hadiahEditMode = true; renderAll()
-            }.apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { setMargins(0, dp(8), 0, 0) }
