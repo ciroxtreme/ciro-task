@@ -61,6 +61,7 @@ class HabitActivity : AppCompatActivity() {
     private val formInputs = mutableMapOf<String, EditText>()
 
     private val soberClocks = mutableListOf<Pair<HabitItem, TextView>>()
+    private val compactSoberIds = mutableSetOf<String>() // klik kartu sober: ringkas <-> detail
     private val tickHandler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -706,6 +707,24 @@ class HabitActivity : AppCompatActivity() {
         fire.addView(tv("HARI BERSIH", 8f, palette.fgMuted, true))
         head.addView(fire)
         c.addView(head)
+        // Klik kartu ganti mode: detail <-> ringkas, tiap klik bergantian.
+        val toggleMode = View.OnClickListener {
+            if (!compactSoberIds.remove(h.id)) compactSoberIds.add(h.id)
+            renderAll()
+        }
+        c.setOnClickListener(toggleMode)
+        head.setOnClickListener(toggleMode)
+        mid.setOnClickListener(toggleMode)
+        if (h.id in compactSoberIds) {
+            val clock = tv(soberClockText(h), 17f, palette.accent, true).apply {
+                setPadding(0, dp(8), 0, 0)
+            }
+            soberClocks.add(h to clock)
+            c.addView(clock)
+            c.addView(tv("check-in hari ini " + if (checkedIn) "[x] bersih" else "[ ] belum" +
+                " · klik kartu buat detail", 10.5f, palette.fgMuted))
+            return c
+        }
 
         // --bersih
         c.addView(fieldLabel("bersih"))
