@@ -1499,8 +1499,9 @@ class MainActivity : AppCompatActivity() {
         val rows = mutableListOf<TaskRow>()
         // Seksi bisa dilipat; state tersimpan di prefs dengan kunci stabil
         // (collapse_task_<key>), judul tampil Bahasa Indonesia.
-        fun addSection(key: String, title: String, items: List<TaskItem>) {
-            if (items.isEmpty()) return
+        fun addSection(key: String, title: String, items: List<TaskItem>,
+                       alwaysShow: Boolean = false) {
+            if (items.isEmpty() && !alwaysShow) return
             val collapsed = settingsPrefs().getBoolean("collapse_task_$key", false)
             rows += TaskRow.Header(title, items.size, collapsed, key)
             if (!collapsed) items.forEach { rows += TaskRow.Task(it) }
@@ -1512,7 +1513,7 @@ class MainActivity : AppCompatActivity() {
         addSection("nanti", "Nanti", nanti)
         addSection("tanpa_tanggal", "Tidak Ada Tanggal", tanpaTanggal)
         addSection("Selesai", "Selesai", selesai)
-        addSection("arsip", "Arsip", arsip)
+        addSection("arsip", "Archive", arsip, alwaysShow = true)
         if (rows.isEmpty()) rows += TaskRow.Header("kosong — \$ +add buat task baru", 0)
         ad.update(rows, palette)
     }
