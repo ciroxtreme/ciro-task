@@ -567,7 +567,7 @@ class MainActivity : AppCompatActivity() {
         adapter = TaskAdapter(
             rows = emptyList(), palette = palette,
             categoryName = { code -> repo.getCategories().find { it.code == code }?.name ?: code },
-            onToggleDone = { t ->
+            onToggleDone = { t -> confirmComplete(t) {
                 if (t.isDone) {
                     val updated = t.copy(isDone = false, completedAtMillis = 0L)
                     repo.upsertTask(updated); AlarmScheduler.schedule(this, updated)
@@ -578,7 +578,7 @@ class MainActivity : AppCompatActivity() {
                     else AlarmScheduler.cancel(this, result[0])
                 }
                 refreshTaskRows(); renderChips()
-            },
+            } },
             onToggleSubtask = { t, subId ->
                 repo.upsertTask(t.copy(subtasks = t.subtasks.map {
                     if (it.id == subId) it.copy(isDone = !it.isDone) else it
@@ -605,14 +605,14 @@ class MainActivity : AppCompatActivity() {
             },
             initialFloatingTaskId = floatingTaskId,
             onFloatingChanged = { id -> floatingTaskId = id },
-            onSwipeComplete = { t ->
+            onSwipeComplete = { t -> confirmComplete(t) {
                 val result = t.completeOccurrence()
                 result.forEach { repo.upsertTask(it) }
                 if (result.size > 1) AlarmScheduler.schedule(this, result[1])
                 else AlarmScheduler.cancel(this, result[0])
                 refreshTaskRows(); renderChips()
                 Snackbar.make(root, "[x] ${t.title}", Snackbar.LENGTH_SHORT).show()
-            },
+            } },
             onSwipeDelete = { t ->
                 AlarmScheduler.cancel(this, t); repo.deleteTask(t.id); refreshTaskRows(); renderChips()
                 Snackbar.make(root, "[rm] ${t.title}", Snackbar.LENGTH_LONG)
@@ -620,6 +620,21 @@ class MainActivity : AppCompatActivity() {
             },
             onPin = { t -> repo.upsertTask(t.copy(pinned = !t.pinned)); refreshTaskRows() },
             onWontDo = { t -> val w = t.copy(wontDo = true); repo.upsertTask(w); AlarmScheduler.cancel(this, w); refreshTaskRows() },
+            onCopy = { t ->
+                val dup = t.copy(
+                    id = java.util.UUID.randomUUID().toString(),
+                    title = t.title + " (salinan)",
+                    subtasks = t.subtasks.map {
+                        it.copy(id = java.util.UUID.randomUUID().toString(), isDone = false)
+                    },
+                    isDone = false, wontDo = false,
+                    snoozeUntilMillis = 0L, completedAtMillis = 0L,
+                    createdAtMillis = System.currentTimeMillis()
+                )
+                repo.upsertTask(dup); AlarmScheduler.schedule(this, dup)
+                refreshTaskRows(); renderChips()
+                Snackbar.make(root, "[copy] ${dup.title}", Snackbar.LENGTH_SHORT).show()
+            },
             onHeaderClick = { sectionKey ->
                 val key = "collapse_task_$sectionKey"
                 val prefs = settingsPrefs()
@@ -1756,7 +1771,28 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
-    private fun toggleTaskDone(t: TaskItem) {
+    /**
+     * Centang gede (bukan subtask) pada task yang subtasknya belum beres:
+     * konfirmasi dulu supaya subtask tidak kelewat. Berlaku semua jalur
+     * selesai (kotak samping kategori, geser, Kalender, Matriks).
+     */
+    private fun confirmComplete(t: TaskItem, proceed: () -> Unit) {
+        val unfinished = t.subtasks.filter { !it.isDone }
+        if (t.isDone || unfinished.isEmpty()) { proceed(); return }
+        AlertDialog.Builder(this)
+            .setTitle("Subtask belum beres")
+            .setMessage(
+                "\"${t.title}\" masih punya ${unfinished.size} subtask belum dicentang:\n" +
+                    unfinished.joinToString("\n") { "└─ [ ] ${it.title}" } +
+                    "\n\nTetap selesaikan tasknya?"
+            )
+            .setPositiveButton("Tetap selesaikan") { _, _ -> proceed() }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun toggleTaskDone(t: TaskItem, confirmed: Boolean = false) {
+        if (!confirmed && !t.isDone) { confirmComplete(t) { toggleTaskDone(t, true) }; return }
         if (t.isDone) {
             val updated = t.copy(isDone = false, completedAtMillis = 0L)
             repo.upsertTask(updated); AlarmScheduler.schedule(this, updated)
@@ -1828,7 +1864,8 @@ class MainActivity : AppCompatActivity() {
         val tasks = repo.getTasks().filter { !hideDone || !it.isDone }
         val byQuad = tasks.groupBy { quadrantOf(it) }
 
-        fun toggleDone(t: TaskItem) {
+        fun toggleDone(t: TaskItem, confirmed: Boolean = false) {
+            if (!confirmed && !t.isDone) { confirmComplete(t) { toggleDone(t, true) }; return }
             if (t.isDone) {
                 val updated = t.copy(isDone = false, completedAtMillis = 0L)
                 repo.upsertTask(updated); AlarmScheduler.schedule(this, updated)
@@ -4379,7 +4416,7 @@ class MainActivity : AppCompatActivity() {
         val swipeOpts = listOf(
             "edit" to "Edit", "selesai" to "Selesai", "tanggal" to "Tanggal",
             "pin" to "Pin", "wontdo" to "Tidak Akan Dilakukan",
-            "hapus" to "Hapus", "none" to "Kosong"
+            "salin" to "Salin", "hapus" to "Hapus", "none" to "Kosong"
         )
         // Seimbang 3 lawan 3: geser kanan menu muncul di kiri dengan
         // Edit paling kiri; geser kiri menu muncul di kanan.

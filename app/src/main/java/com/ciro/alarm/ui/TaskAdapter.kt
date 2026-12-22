@@ -216,6 +216,7 @@ class TaskAdapter(
     private val onSwipeDelete: (TaskItem) -> Unit,
     private val onPin: (TaskItem) -> Unit,
     private val onWontDo: (TaskItem) -> Unit,
+    private val onCopy: (TaskItem) -> Unit = {},
     private val onHeaderClick: (String) -> Unit = {},
     // Floating catatan/subtask: tap kartu menoggle-nya, tap kotaknya
     // membuka halaman detail terpisah (catatan saja / subtask saja).
@@ -977,6 +978,7 @@ class TaskAdapter(
                 "tanggal" -> onDateClick(item)
                 "pin" -> onPin(item)
                 "wontdo" -> onWontDo(item)
+                "salin" -> onCopy(item)
                 "hapus" -> onSwipeDelete(item)
             }
         }
@@ -996,6 +998,7 @@ class TaskAdapter(
                     "tanggal" -> Triple("[TGL]\nTanggal", 0xFFFFB000.toInt(), 0xFF191200.toInt())
                     "pin" -> Triple("📌\nPin", 0xFFFF8C42.toInt(), 0xFF1F0E00.toInt())
                     "wontdo" -> Triple("[SKIP]\nTidak Akan Dilakukan", 0xFF3F4A3F.toInt(), 0xFFE6F2E6.toInt())
+                    "salin" -> Triple("[COPY]\nSalin", 0xFF00D4FF.toInt(), 0xFF00141A.toInt())
                     else -> Triple("[DEL]\nHapus", 0xFFE5484D.toInt(), 0xFFFFFFFF.toInt())
                 }
                 tv.text = label
