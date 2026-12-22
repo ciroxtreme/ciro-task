@@ -1162,7 +1162,7 @@ class HabitActivity : AppCompatActivity() {
             { state.penaltyRelapseOn = it }, { state.penaltyRelapse = it }, 10
         ))
         if (showMiss) c.addView(penaltyRow(
-            "lupa", "lupa check-in bersih / target tidak tercapai",
+            "lupa", "lupa check-in",
             "ganti hari belum check-in bersih atau target habit tidak tercapai = kepotong sekali per habit. " +
                 "hari bersih sober tidak reset, cuma poinnya kepotong. skip tidak kena.",
             { state.penaltyMissOn }, { state.penaltyMiss },
