@@ -806,15 +806,6 @@ class HabitActivity : AppCompatActivity() {
             ).apply { setMargins(dp(8), 0, 0, 0) }
         })
         c.addView(btnRow)
-        c.addView(btn(if (checkedIn) "[x] check-in bersih hari ini" else "[ ] check-in bersih hari ini",
-            if (checkedIn) palette.surfaceAlt else palette.surface,
-            if (checkedIn) palette.accent else palette.fg,
-            if (checkedIn) palette.accent else palette.border) { toggleCheckin(h) }.apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, dp(8), 0, 0) }
-        })
-
         // --minggu ini
         c.addView(fieldLabel("minggu ini"))
         c.addView(weekRow(h))
