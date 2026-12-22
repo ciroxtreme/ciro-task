@@ -1787,6 +1787,13 @@ class MainActivity : AppCompatActivity() {
                     "\n\nTetap selesaikan tasknya?"
             )
             .setPositiveButton("Tetap selesaikan") { _, _ -> proceed() }
+            .setNeutralButton("Cek subtask dulu") { _, _ ->
+                startActivity(
+                    Intent(this, TaskDetailActivity::class.java)
+                        .putExtra(TaskDetailActivity.EXTRA_TASK_ID, t.id)
+                        .putExtra(TaskDetailActivity.EXTRA_MODE, TaskDetailActivity.MODE_SUBTASK)
+                )
+            }
             .setNegativeButton("Batal", null)
             .show()
     }

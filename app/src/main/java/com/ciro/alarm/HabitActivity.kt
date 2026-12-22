@@ -61,7 +61,7 @@ class HabitActivity : AppCompatActivity() {
     private val formInputs = mutableMapOf<String, EditText>()
 
     private val soberClocks = mutableListOf<Pair<HabitItem, TextView>>()
-    private val compactSoberIds = mutableSetOf<String>() // klik kartu sober: ringkas <-> detail
+    private val compactHabitIds = mutableSetOf<String>() // klik kartu sober: ringkas <-> detail
     private val tickHandler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -560,7 +560,22 @@ class HabitActivity : AppCompatActivity() {
     private fun habitCard(h: HabitItem): View {
         val done = HabitStore.reached(h)
         val c = card()
-        c.addView(habitHeader(h))
+        val header = habitHeader(h)
+        c.addView(header)
+        val toggleMode = View.OnClickListener {
+            if (!compactHabitIds.remove(h.id)) compactHabitIds.add(h.id)
+            renderAll()
+        }
+        c.setOnClickListener(toggleMode)
+        header.setOnClickListener(toggleMode)
+        if (h.id in compactHabitIds) {
+            c.addView(tv("${fmt(h.progress)} / ${fmt(h.target.coerceAtLeast(1))} ${h.unit}" +
+                (if (done) " · tercapai" else "") + " · klik kartu buat detail",
+                11f, palette.fgMuted).apply {
+                setPadding(0, dp(8), 0, 0)
+            })
+            return c
+        }
         val target = h.target.coerceAtLeast(1)
         c.addView(tv(
             if (done) "target tercapai — bonus kalau lanjut" else "menuju target",
@@ -709,13 +724,13 @@ class HabitActivity : AppCompatActivity() {
         c.addView(head)
         // Klik kartu ganti mode: detail <-> ringkas, tiap klik bergantian.
         val toggleMode = View.OnClickListener {
-            if (!compactSoberIds.remove(h.id)) compactSoberIds.add(h.id)
+            if (!compactHabitIds.remove(h.id)) compactHabitIds.add(h.id)
             renderAll()
         }
         c.setOnClickListener(toggleMode)
         head.setOnClickListener(toggleMode)
         mid.setOnClickListener(toggleMode)
-        if (h.id in compactSoberIds) {
+        if (h.id in compactHabitIds) {
             val clock = tv(soberClockText(h), 17f, palette.accent, true).apply {
                 setPadding(0, dp(8), 0, 0)
             }
