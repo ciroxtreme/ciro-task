@@ -280,6 +280,17 @@ class MainActivity : AppCompatActivity() {
         }
         title.tag = "title"
         headerTitle = title
+        // Pill habit di sebelah ikon bulan: ganti total ke mode habit.
+        val habitPill = TextView(this).apply {
+            text = "↻ habit"; gravity = Gravity.CENTER; tag = "habitpill"
+            minHeight = dp(28); setPadding(dp(10), 0, dp(10), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(8), 0, 0, 0) }
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, HabitActivity::class.java))
+            }
+        }
         val themeBtn = iconBtn(R.drawable.ic_moon, "Tema") {
             val modes = TerminalThemeMode.values()
             repo.setThemeMode(modes[(repo.getThemeMode().ordinal + 1) % modes.size])
@@ -292,6 +303,7 @@ class MainActivity : AppCompatActivity() {
         }
         val dotsBtn = iconBtn(R.drawable.ic_dots, "Profil") { page = "Profil"; renderAll() }
         header.addView(logo); header.addView(title)
+        header.addView(habitPill)
         header.addView(themeBtn); header.addView(bell); header.addView(dotsBtn)
         root.addView(header)
         root.addView(hairline("hline_header"))
@@ -383,9 +395,13 @@ class MainActivity : AppCompatActivity() {
             TerminalTheme.styleText(this, palette.accent, 13.8f, true)
             letterSpacing = -0.01f
         }
-        styleIconBtn(header.getChildAt(2) as FrameLayout)
+        (header.getChildAt(2) as TextView).apply {
+            TerminalTheme.styleText(this, palette.amber, 11.5f, true)
+            TerminalTheme.applySharpBorder(this, palette.surface, palette.amber, dp(1))
+        }
         styleIconBtn(header.getChildAt(3) as FrameLayout)
         styleIconBtn(header.getChildAt(4) as FrameLayout)
+        styleIconBtn(header.getChildAt(5) as FrameLayout)
         root.findViewWithTag<View>("hline_header")?.setBackgroundColor(palette.border)
         root.findViewWithTag<View>("hline_tabs")?.setBackgroundColor(palette.border)
 
@@ -3991,6 +4007,24 @@ class MainActivity : AppCompatActivity() {
             val modes = TerminalThemeMode.values()
             repo.setThemeMode(modes[(repo.getThemeMode().ordinal + 1) % modes.size])
             renderAll()
+        })
+        val fontLabel = TerminalTheme.FONT_CHOICES
+            .firstOrNull { it.first == TerminalTheme.fontChoice(this) }?.second
+            ?: "JetBrains Mono"
+        pengaturanBody.addView(setRow("FONT", "font --$fontLabel", "ganti ›") {
+            val choices = TerminalTheme.FONT_CHOICES
+            val current = choices.indexOfFirst { it.first == TerminalTheme.fontChoice(this) }
+            AlertDialog.Builder(this)
+                .setTitle("Pilih font")
+                .setSingleChoiceItems(choices.map { it.second }.toTypedArray(), current) { dialog, which ->
+                    TerminalTheme.setFontChoice(this, choices[which].first)
+                    repo.triggerBackup("edit", "Font ${choices[which].second}")
+                    dialog.dismiss()
+                    toastInfo("font: ${choices[which].second}")
+                    recreate()
+                }
+                .setNegativeButton("Batal", null)
+                .show()
         })
         pengaturanBody.addView(setRow("BELL", "pengingat --cron", "07.00 ›") {
             toastInfo("Pengingat aktif jam 07.00 & 19.00")

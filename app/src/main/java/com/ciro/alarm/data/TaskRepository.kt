@@ -201,8 +201,19 @@ class TaskRepository(context: Context) {
     fun upsertTask(task: TaskItem) {
         val list = getTasks().toMutableList()
         val idx = list.indexOfFirst { it.id == task.id }
+        val existing = if (idx >= 0) list[idx] else null
         if (idx >= 0) list[idx] = task else list.add(0, task)
         saveTasks(list)
+        // Poin Hadiah: task baru saja selesai +5, dibuka lagi -5.
+        // Salinan selesai task berulang id-nya baru, jadi cek juga
+        // completedAt yang masih segar; restore/seed lewat saveTasks
+        // (bukan upsert) sehingga tidak ikut dapat poin.
+        val justCompleted = task.isDone && task.completedAtMillis > 0 &&
+            System.currentTimeMillis() - task.completedAtMillis < 10_000 &&
+            (existing == null || !existing.isDone)
+        val reopened = existing?.isDone == true && !task.isDone
+        if (justCompleted) HabitStore.taskDoneChanged(appContext, task.title, true)
+        else if (reopened) HabitStore.taskDoneChanged(appContext, task.title, false)
         // Backup otomatis ke Telegram tiap task disimpan/diedit (pola
         // CiroDisiplin); mutasi beruntun digabung debounce di BackupManager.
         BackupManager.triggerAutoBackup(
@@ -228,7 +239,8 @@ class TaskRepository(context: Context) {
         val tasks: List<TaskItem>,
         val categories: List<Category>?, // null = file tidak membawa kategori
         val settings: JSONObject?,       // null = file tidak membawa pengaturan
-        val exportedAtMillis: Long
+        val exportedAtMillis: Long,
+        val habit: JSONObject? = null    // null = backup lama, habit lokal dipertahankan
     ) {
         val doneCount: Int get() = tasks.count { it.isDone }
         val notDoneCount: Int get() = tasks.size - doneCount
@@ -270,7 +282,8 @@ class TaskRepository(context: Context) {
                 tasks = parseTasks(tasksArr),
                 categories = categories,
                 settings = root.optJSONObject("settings"),
-                exportedAtMillis = root.optLong("exportedAtMillis", 0L)
+                exportedAtMillis = root.optLong("exportedAtMillis", 0L),
+                habit = root.optJSONObject("habit")
             )
         } catch (e: IllegalArgumentException) {
             throw e
@@ -305,6 +318,9 @@ class TaskRepository(context: Context) {
             .forEach { cats.add(Category(it, it)) }
         saveCategories(cats)
         saveTasks(backup.tasks)
+        // Habit/poin/hadiah ikut restore kalau file membawanya;
+        // backup lama tanpa field habit tidak menghapus data habit lokal.
+        backup.habit?.let { runCatching { HabitStore.importJson(appContext, it) } }
         // Cegah seed contoh muncul lagi kalau hasil restore <= 3 task.
         prefs.edit().putInt("seed_version", 2).apply()
 
@@ -374,6 +390,7 @@ class TaskRepository(context: Context) {
                 }
             })
             put("settings", settings)
+            put("habit", HabitStore.exportJson(appContext))
         }.toString(2)
     }
 }

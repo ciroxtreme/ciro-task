@@ -22,19 +22,61 @@ data class TerminalPalette(
 )
 
 object TerminalTheme {
-    // JetBrains Mono asli seperti mockup (res/font), bukan monospace bawaan Android.
+    // Font bisa diganti di Profil > PENGATURAN --SETTING > font.
+    // Default JetBrains Mono; pilihan tersimpan di ciro_task_settings
+    // (ikut backup). File font di res/font, di-subset biar APK ringan.
+    const val FONT_PREF = "font_family"
+    val FONT_CHOICES = listOf(
+        "jetbrains" to "JetBrains Mono",
+        "cascadia" to "Cascadia Code",
+        "hack" to "Hack Nerd Font",
+        "terminal" to "Terminal Vision"
+    )
+
+    fun fontChoice(ctx: android.content.Context): String =
+        ctx.getSharedPreferences("ciro_task_settings", android.content.Context.MODE_PRIVATE)
+            .getString(FONT_PREF, "jetbrains") ?: "jetbrains"
+
+    fun setFontChoice(ctx: android.content.Context, choice: String) {
+        ctx.getSharedPreferences("ciro_task_settings", android.content.Context.MODE_PRIVATE)
+            .edit().putString(FONT_PREF, choice).apply()
+        cachedChoice = null; cachedMono = null; cachedMonoBold = null
+    }
+
+    private var cachedChoice: String? = null
     private var cachedMono: Typeface? = null
     private var cachedMonoBold: Typeface? = null
 
-    fun mono(ctx: android.content.Context): Typeface =
-        cachedMono ?: try {
-            ctx.resources.getFont(com.ciro.alarm.R.font.jetbrains_mono).also { cachedMono = it }
-        } catch (e: Exception) { Typeface.MONOSPACE }
+    private fun load(ctx: android.content.Context, bold: Boolean): Typeface {
+        val choice = fontChoice(ctx)
+        if (choice != cachedChoice) {
+            cachedChoice = choice; cachedMono = null; cachedMonoBold = null
+        }
+        val cached = if (bold) cachedMonoBold else cachedMono
+        if (cached != null) return cached
+        val res = when (choice) {
+            "cascadia" -> if (bold) com.ciro.alarm.R.font.cascadia_code_bold
+                else com.ciro.alarm.R.font.cascadia_code
+            "hack" -> if (bold) com.ciro.alarm.R.font.hack_nerd_bold
+                else com.ciro.alarm.R.font.hack_nerd
+            // Terminal Vision cuma punya Regular; bold pakai file yang sama
+            // (tanpa bold sintetis, titiknya tidak rusak).
+            "terminal" -> com.ciro.alarm.R.font.terminal_vision
+            else -> if (bold) com.ciro.alarm.R.font.jetbrains_mono_bold
+                else com.ciro.alarm.R.font.jetbrains_mono
+        }
+        val face = try {
+            ctx.resources.getFont(res)
+        } catch (e: Exception) {
+            if (bold) Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) else Typeface.MONOSPACE
+        }
+        if (bold) cachedMonoBold = face else cachedMono = face
+        return face
+    }
 
-    fun monoBold(ctx: android.content.Context): Typeface =
-        cachedMonoBold ?: try {
-            ctx.resources.getFont(com.ciro.alarm.R.font.jetbrains_mono_bold).also { cachedMonoBold = it }
-        } catch (e: Exception) { Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) }
+    fun mono(ctx: android.content.Context): Typeface = load(ctx, false)
+
+    fun monoBold(ctx: android.content.Context): Typeface = load(ctx, true)
 
     // Palet mengikuti mockup: blok aktif = permukaan gelap + teks aksen,
     // bukan blok hijau terang penuh yang mendominasi layar.
