@@ -22,18 +22,18 @@ data class TerminalPalette(
 )
 
 object TerminalTheme {
-    // Cascadia Code asli seperti mockup (res/font), bukan monospace bawaan Android.
+    // JetBrains Mono asli seperti mockup (res/font), bukan monospace bawaan Android.
     private var cachedMono: Typeface? = null
     private var cachedMonoBold: Typeface? = null
 
     fun mono(ctx: android.content.Context): Typeface =
         cachedMono ?: try {
-            ctx.resources.getFont(com.ciro.alarm.R.font.cascadia_code).also { cachedMono = it }
+            ctx.resources.getFont(com.ciro.alarm.R.font.jetbrains_mono).also { cachedMono = it }
         } catch (e: Exception) { Typeface.MONOSPACE }
 
     fun monoBold(ctx: android.content.Context): Typeface =
         cachedMonoBold ?: try {
-            ctx.resources.getFont(com.ciro.alarm.R.font.cascadia_code_bold).also { cachedMonoBold = it }
+            ctx.resources.getFont(com.ciro.alarm.R.font.jetbrains_mono_bold).also { cachedMonoBold = it }
         } catch (e: Exception) { Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) }
 
     // Palet mengikuti mockup: blok aktif = permukaan gelap + teks aksen,
