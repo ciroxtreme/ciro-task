@@ -126,7 +126,7 @@ class HabitActivity : AppCompatActivity() {
             text = "task"; gravity = Gravity.CENTER; tag = "taskpill"
             minHeight = dp(28); setPadding(dp(12), 0, dp(12), 0)
             layoutParams = LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(dp(8), 0, 0, 0) }
             setOnClickListener { finish() }
         }
