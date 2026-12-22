@@ -1219,38 +1219,45 @@ class HabitActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END)
         }
         var downX = 0f; var downY = 0f; var dragging = false
-        val wrap = object : FrameLayout(this) {
-            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-                when (ev.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; dragging = false }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = ev.x - downX; val dy = ev.y - downY
-                        if (!dragging && dx < -dp(10) &&
-                            kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
-                            dragging = true
-                            parent?.requestDisallowInterceptTouchEvent(true)
-                            val cancel = MotionEvent.obtain(ev)
-                            cancel.action = MotionEvent.ACTION_CANCEL
-                            super.dispatchTouchEvent(cancel)
-                            cancel.recycle()
-                        }
-                        if (dragging) {
-                            cardView.translationX = dx.coerceIn(-width.toFloat(), 0f)
-                            return true
-                        }
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
-                        if (cardView.translationX < -width * 0.4f) {
-                            editingReward = r; formInputs.clear()
-                            page = "FormHadiah"; renderAll()
-                        } else cardView.animate().translationX(0f).setDuration(160).start()
-                        dragging = false
-                        return true
-                    }
+        val wrap = FrameLayout(this)
+        val listener = View.OnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = ev.rawX; downY = ev.rawY; dragging = false
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    false
                 }
-                return super.dispatchTouchEvent(ev)
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - downX; val dy = ev.rawY - downY
+                    if (!dragging && dx < -dp(8) && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                        dragging = true
+                        var par = v.parent
+                        while (par != null) {
+                            par.requestDisallowInterceptTouchEvent(true)
+                            par = par.parent
+                        }
+                    }
+                    if (dragging) {
+                        cardView.translationX = dx.coerceIn(-wrap.width.toFloat(), 0f)
+                        true
+                    } else false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                    if (cardView.translationX < -wrap.width * 0.35f) {
+                        editingReward = r; formInputs.clear()
+                        page = "FormHadiah"; renderAll()
+                    } else cardView.animate().translationX(0f).setDuration(160).start()
+                    dragging = false
+                    true
+                } else false
+                else -> false
             }
         }
+        fun attach(v: View) {
+            v.setOnTouchListener(listener)
+            if (v is ViewGroup) for (i in 0 until v.childCount) attach(v.getChildAt(i))
+        }
+        attach(cardView)
         wrap.layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { setMargins(0, 0, 0, dp(10)) }
