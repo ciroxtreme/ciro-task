@@ -147,7 +147,17 @@ object HabitStore {
         val raw = prefs(ctx).getString(KEY, null)
         val state = if (raw == null) seed() else runCatching { fromJson(JSONObject(raw)) }
             .getOrElse { seed() }
-        val changed = processRollover(state)
+        val taskEntries = state.history.filter {
+            it.label.startsWith("task selesai:") || it.label.startsWith("task dibuka lagi:")
+        }
+        if (taskEntries.isNotEmpty()) {
+            val sum = taskEntries.sumOf { it.amount }
+            state.balance = (state.balance - sum).coerceAtLeast(0)
+            state.totalEarned = (state.totalEarned -
+                taskEntries.filter { it.amount > 0 }.sumOf { it.amount }).coerceAtLeast(0)
+            state.history.removeAll(taskEntries)
+        }
+        val changed = processRollover(state) || taskEntries.isNotEmpty()
         val reset = resetPointsIfEmpty(state)
         if (raw == null || changed || reset) save(ctx, state, null)
         return state
