@@ -1209,7 +1209,7 @@ class HabitActivity : AppCompatActivity() {
         return pageScroll(col)
     }
 
-    /** Geser kiri penuh kartu hadiah = edit. */
+    /** Geser kiri kartu hadiah = edit. */
     private fun rewardSwipeWrap(r: RewardItem, cardView: View): View {
         (cardView.layoutParams as? LinearLayout.LayoutParams)?.setMargins(0, 0, 0, 0)
         val editBg = tv("edit", 14f, palette.accent, true).apply {
@@ -1218,46 +1218,52 @@ class HabitActivity : AppCompatActivity() {
             layoutParams = FrameLayout.LayoutParams(dp(96),
                 ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END)
         }
-        var downX = 0f; var downY = 0f; var dragging = false
-        val wrap = FrameLayout(this)
-        val listener = View.OnTouchListener { v, ev ->
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = ev.rawX; downY = ev.rawY; dragging = false
-                    v.parent?.requestDisallowInterceptTouchEvent(true)
-                    false
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+
+        val wrap = object : FrameLayout(this) {
+            var downX = 0f
+            var downY = 0f
+            var dragging = false
+
+            fun check(ev: MotionEvent) {
+                val dx = ev.rawX - downX
+                val dy = ev.rawY - downY
+                if (!dragging && dx < -slop && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                    dragging = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = ev.rawX - downX; val dy = ev.rawY - downY
-                    if (!dragging && dx < -dp(8) && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
-                        dragging = true
-                        var par = v.parent
-                        while (par != null) {
-                            par.requestDisallowInterceptTouchEvent(true)
-                            par = par.parent
-                        }
+            }
+
+            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = ev.rawX; downY = ev.rawY; dragging = false
                     }
-                    if (dragging) {
-                        cardView.translationX = dx.coerceIn(-wrap.width.toFloat(), 0f)
-                        true
-                    } else false
+                    MotionEvent.ACTION_MOVE -> check(ev)
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
-                    if (cardView.translationX < -wrap.width * 0.35f) {
-                        editingReward = r; formInputs.clear()
-                        page = "FormHadiah"; renderAll()
-                    } else cardView.animate().translationX(0f).setDuration(160).start()
-                    dragging = false
-                    true
-                } else false
-                else -> false
+                return dragging
+            }
+
+            override fun onTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> {
+                        check(ev)
+                        if (dragging) cardView.translationX =
+                            (ev.rawX - downX).coerceIn(-width.toFloat(), 0f)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                        dragging = false
+                        if (ev.actionMasked == MotionEvent.ACTION_UP &&
+                            cardView.translationX < -width * 0.35f) {
+                            editingReward = r; formInputs.clear()
+                            page = "FormHadiah"; renderAll()
+                        } else cardView.animate().translationX(0f).setDuration(160).start()
+                    }
+                }
+                return true
             }
         }
-        fun attach(v: View) {
-            v.setOnTouchListener(listener)
-            if (v is ViewGroup) for (i in 0 until v.childCount) attach(v.getChildAt(i))
-        }
-        attach(cardView)
+
         wrap.layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { setMargins(0, 0, 0, dp(10)) }
