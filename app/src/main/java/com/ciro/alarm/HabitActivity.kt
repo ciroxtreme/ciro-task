@@ -76,7 +76,7 @@ class HabitActivity : AppCompatActivity() {
         "jalan keluar sebentar, hirup udara",
         "ingat alasanmu, baca lagi di kartu",
         "kunyah permen karet / sikat gigi",
-        "chat teman, jangan sendirian sama urge"
+        "chat teman, jangan sendirian sama kambuhnya"
     )
     private var urgeTipIdx = 0
 
@@ -712,8 +712,9 @@ class HabitActivity : AppCompatActivity() {
         }
         mid.addView(tv(h.name, 14.5f, palette.accent, true))
         val since = SimpleDateFormat("d MMM yyyy", Locale("id", "ID")).format(Date(h.soberStart))
-        val remind = if (h.reminderTime.isNotEmpty()) " · ⏰ check-in ${h.reminderTime}" else ""
-        mid.addView(tv("[SOBER] sejak $since$remind", 10.5f, palette.fgMuted))
+        mid.addView(tv("[SOBER] sejak $since", 10.5f, palette.fgMuted))
+        if (h.reminderTime.isNotEmpty())
+            mid.addView(tv("⏰ Check-in ${h.reminderTime}", 10.5f, palette.fgMuted))
         head.addView(mid)
         val fire = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -751,10 +752,10 @@ class HabitActivity : AppCompatActivity() {
         val next = HabitStore.MILESTONES.firstOrNull { days < it.first }
         if (next != null) {
             val (m, pts) = next
-            c.addView(tv("$days / $m hari bersih · ${m - days} hari lagi · +$pts poin",
+            c.addView(tv("$days / $m hari bersih · +$pts poin",
                 12.5f, palette.accent, true))
             c.addView(progressBar(days.toFloat() / m))
-            c.addView(tv("${(days * 100 / m)}% menuju milestone $m hari", 10.5f, palette.fgMuted))
+            c.addView(tv("${m - days} hari lagi", 10.5f, palette.fgMuted))
         } else {
             c.addView(tv("$days hari — semua milestone lewat. legenda.", 12.5f, palette.accent, true))
             c.addView(progressBar(1f))
@@ -778,8 +779,8 @@ class HabitActivity : AppCompatActivity() {
                 })
             }
         }
-        c.addView(statRow("rekor ${maxOf(h.soberRecord, days)} hari", "kambuh ${h.relapseCount}×"))
-        c.addView(statRow("urge ditahan ${h.urgeCount}", "hemat $hematText"))
+        c.addView(statRow("rekor ${maxOf(h.soberRecord, days)} hari", "gagal ${h.relapseCount}×"))
+        c.addView(statRow("kambuh ditahan ${h.urgeCount}", "hemat $hematText"))
         if (h.reason.isNotEmpty())
             c.addView(tv("// alasan: ${h.reason}", 11.5f, palette.amber))
         val btnRow = LinearLayout(this).apply {
@@ -788,16 +789,16 @@ class HabitActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(0, dp(8), 0, 0) }
         }
-        btnRow.addView(btn("lagi urge — tahan [x]", palette.surfaceAlt, palette.accent, palette.accent) {
+        btnRow.addView(btn("lagi kambuh — tahan [x]", palette.surfaceAlt, palette.accent, palette.accent) {
             h.urgeCount += 1
-            HabitStore.addPoints(state, "urge ditahan: ${h.name}", HabitStore.PTS_URGE)
+            HabitStore.addPoints(state, "menahan kambuh: ${h.name}", HabitStore.PTS_URGE)
             val tip = urgeTips[urgeTipIdx % urgeTips.size]; urgeTipIdx += 1
             saveAndRender(h.name)
-            toast("urge ditahan +${HabitStore.PTS_URGE} poin · $tip")
+            toast("kambuh ditahan +${HabitStore.PTS_URGE} poin · $tip")
         }.apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        btnRow.addView(btn("kambuh…", palette.surface, palette.danger, palette.danger) {
+        btnRow.addView(btn("gagal…", palette.surface, palette.danger, palette.danger) {
             confirmRelapse(h)
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -818,16 +819,17 @@ class HabitActivity : AppCompatActivity() {
         c.addView(fieldLabel("minggu ini"))
         c.addView(weekRow(h))
 
-        // --poin & denda
-        c.addView(fieldLabel("poin & denda"))
-        val nextPts = next?.let { "milestone ${it.first} hari +${it.second} poin" } ?: "milestone tuntas"
-        c.addView(tv("check-in +${state.ptsCheckin} poin · lewat 24 jam +${state.pts24h} poin · urge +${HabitStore.PTS_URGE} poin · $nextPts",
-            10.5f, palette.amber))
-        c.addView(tv(
-            (if (state.penaltyRelapseOn) "kambuh −${state.penaltyRelapse} poin" else "kambuh tanpa denda") +
-                " · " +
-                (if (state.penaltyMissOn) "lupa check-in −${state.penaltyMiss} poin" else "lupa check-in tanpa denda"),
-            10.5f, palette.danger))
+        // --point denda
+        c.addView(fieldLabel("point denda"))
+        listOf(
+            "- check-in +${state.ptsCheckin} point" to palette.amber,
+            "- 24jam +${state.pts24h} point" to palette.amber,
+            "- menahan kambuh +${HabitStore.PTS_URGE} point" to palette.amber,
+            (if (state.penaltyRelapseOn) "- gagal -${state.penaltyRelapse} point"
+             else "- gagal tanpa denda") to palette.danger,
+            (if (state.penaltyMissOn) "- lupa checkin -${state.penaltyMiss} point"
+             else "- lupa checkin tanpa denda") to palette.danger
+        ).forEach { (line, color) -> c.addView(tv(line, 11.5f, color)) }
         c.addView(btn("edit", palette.surface, palette.fgMuted, palette.border) {
             openHabitForm(h)
         }.apply {
@@ -859,7 +861,7 @@ class HabitActivity : AppCompatActivity() {
         val penalty = if (state.penaltyRelapseOn)
             minOf(state.balance, state.penaltyRelapse) else 0
         AlertDialog.Builder(this)
-            .setTitle("Kambuh / reset sober?")
+            .setTitle("Gagal / reset sober?")
             .setMessage(
                 "Penghitung ${h.name} balik ke 0 hari (sekarang $days hari).\n" +
                     "Rekor terpanjang ${maxOf(h.soberRecord, days)} hari tetap kesimpan.\n" +
@@ -875,7 +877,7 @@ class HabitActivity : AppCompatActivity() {
                 h.milestonesAwarded.clear()
                 h.streak = 0
                 if (state.penaltyRelapseOn && state.penaltyRelapse > 0)
-                    HabitStore.addPoints(state, "denda kambuh/reset sober: ${h.name}",
+                    HabitStore.addPoints(state, "denda gagal/reset sober: ${h.name}",
                         -state.penaltyRelapse, penalty = true)
                 saveAndRender(h.name)
                 toast("reset ke 0. mulai lagi, rekor ${h.soberRecord} hari jadi target")
@@ -910,7 +912,7 @@ class HabitActivity : AppCompatActivity() {
         col.addView(card().apply {
             addView(tv(
                 "sekali +${state.ptsSekali} · hitung +${state.ptsHitung} · durasi +${state.ptsDurasi} · subtask +${state.ptsSubtask} · task selesai +${HabitStore.PTS_TASK}\n" +
-                    "check-in bersih sober +${state.ptsCheckin} · lewat 24 jam bersih +${state.pts24h} · urge ditahan +${HabitStore.PTS_URGE}\n" +
+                    "check-in bersih sober +${state.ptsCheckin} · lewat 24 jam bersih +${state.pts24h} · menahan kambuh +${HabitStore.PTS_URGE}\n" +
                     "milestone sober: " + HabitStore.MILESTONES.joinToString(" · ") {
                         "${it.first} hari +${it.second}"
                     } + "\n// centang dibuka lagi = poinnya ditarik lagi.",
@@ -1196,7 +1198,7 @@ class HabitActivity : AppCompatActivity() {
             return box
         }
         if (showRelapse) c.addView(penaltyRow(
-            "reset", "kambuh / reset sober",
+            "reset", "gagal / reset sober",
             "penghitung balik 0 hari + saldo kepotong segini. rekor terpanjang tetap kesimpan.",
             { state.penaltyRelapseOn }, { state.penaltyRelapse },
             { state.penaltyRelapseOn = it }, { state.penaltyRelapse = it }, 10
@@ -1209,7 +1211,7 @@ class HabitActivity : AppCompatActivity() {
             { state.penaltyMissOn = it }, { state.penaltyMiss = it }, 5
         ))
         c.addView(tv(
-            "// denda kepotong sendiri: kambuh pas tombol reset dikonfirmasi, " +
+            "// denda kepotong sendiri: gagal pas tombol reset dikonfirmasi, " +
                 "lupa pas ganti hari. saldo tidak pernah minus — denda lebih gede " +
                 "dari saldo = kepotong sampai 0. total denda sejauh ini ${fmt(state.totalPenalty)} poin.",
             10.5f, palette.fgMuted))
@@ -1396,7 +1398,7 @@ class HabitActivity : AppCompatActivity() {
             "durasi" to "[+] durasi\ntarget waktu · 35/30 mnt",
             "subtask" to "[+] subtask\nchip anak · Lari 1 · Yoga 1 · Tenis 0",
             "sober" to "[∞] sober — pantang\npenghitung hari bersih jalan sendiri · " +
-                "milestone 1 · 3 · 7 · 14 · 30 · 60 · 90 hari · kambuh = reset + denda poin, rekor tetap"
+                "milestone 1 · 3 · 7 · 14 · 30 · 60 · 90 hari · gagal = reset + denda poin, rekor tetap"
         )
         var i = 0
         while (i < types.size) {
