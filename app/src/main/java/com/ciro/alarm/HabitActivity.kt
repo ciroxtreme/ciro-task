@@ -940,6 +940,16 @@ class HabitActivity : AppCompatActivity() {
         val days = (HabitStore.displayMillis(h) / 86_400_000L).toInt()
         val frozen = HabitStore.isFrozen(h)
         val c = card()
+        val d = resources.displayMetrics.density
+        if (frozen) c.background = IceBackground(d)
+        val iceText = 0xFFDFF4FF.toInt()
+        val iceMuted = 0xFF9FD3EE.toInt()
+        val iceLine = 0xFFA5E8FF.toInt()
+        val muted = if (frozen) iceMuted else palette.fgMuted
+        fun dashed(fill: Int, stroke: Int) = android.graphics.drawable.GradientDrawable().apply {
+            setColor(fill)
+            setStroke(dp(1), stroke, dp(4).toFloat(), dp(3).toFloat())
+        }
         // Kepala
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -950,6 +960,10 @@ class HabitActivity : AppCompatActivity() {
             TerminalTheme.applySharpBorder(this,
                 if (checkedIn) palette.amber else palette.surface,
                 if (checkedIn) palette.amber else palette.border, dp(1))
+            if (frozen) {
+                background = dashed(0x383896D2, iceLine)
+                setTextColor(iceText)
+            }
             setOnClickListener { toggleCheckin(h) }
         })
         val mid = LinearLayout(this).apply {
@@ -957,17 +971,31 @@ class HabitActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 .apply { setMargins(dp(10), 0, dp(6), 0) }
         }
-        mid.addView(tv(h.name, 14.5f, palette.accent, true))
+        mid.addView(tv(h.name, 14.5f, if (frozen) iceText else palette.accent, true))
         val since = SimpleDateFormat("d MMM yyyy", Locale("id", "ID")).format(Date(h.soberStart))
-        mid.addView(tv("[SOBER] sejak $since", 10.5f, palette.fgMuted))
+        val meta = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        meta.addView(tv("SOBER", 9.5f, if (frozen) iceLine else palette.amber, true).apply {
+            setPadding(dp(5), 0, dp(5), 0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setStroke(dp(1), if (frozen) iceLine else palette.amber)
+            }
+        })
+        meta.addView(tv("  sejak $since", 10.5f, muted))
+        mid.addView(meta)
         if (h.reminderTime.isNotEmpty())
-            mid.addView(tv("⏰ Check-in ${h.reminderTime}", 10.5f, palette.fgMuted))
+            mid.addView(tv("⏰ Check-in ${h.reminderTime}", 10.5f, muted))
         head.addView(mid)
         val fire = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
         }
-        fire.addView(tv("🔥 $days", 15f, palette.amber, true))
-        fire.addView(tv("HARI BERSIH", 8f, palette.fgMuted, true))
+        fire.addView(tv(if (frozen) "❄ $days" else "🔥 $days", 15f,
+            if (frozen) iceLine else palette.amber, true))
+        fire.addView(tv(if (frozen) "HARI · BEKU" else "HARI BERSIH", 8f, muted, true))
+        val detail = tv(if (h.id in compactHabitIds) "▾ detail" else "▴ ringkas", 9f, muted, true).apply {
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+            background = dashed(0, if (frozen) 0x807DD7F7.toInt() else palette.border)
+        }
+        fire.addView(detail)
         head.addView(fire)
         c.addView(head)
         // Klik kartu ganti mode: detail <-> ringkas, tiap klik bergantian.
@@ -978,6 +1006,7 @@ class HabitActivity : AppCompatActivity() {
         c.setOnClickListener(toggleMode)
         head.setOnClickListener(toggleMode)
         mid.setOnClickListener(toggleMode)
+        detail.setOnClickListener(toggleMode)
         if (h.id in compactHabitIds) {
             val clock = tv(soberClockText(h), 17f,
                 if (frozen) 0xFFBAE6FD.toInt() else palette.accent, true).apply {
@@ -992,17 +1021,50 @@ class HabitActivity : AppCompatActivity() {
             return c
         }
 
-        val clock = tv(soberClockText(h), 21f,
-            if (frozen) 0xFFBAE6FD.toInt() else palette.accent, true).apply {
+        val clock: TextView = if (frozen) IceClockView(this).apply {
+            text = soberClockText(h)
+            textSize = 30f
+            typeface = android.graphics.Typeface.create(
+                android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+            setTextColor(iceText)
+            setShadowLayer(16f, 0f, 0f, 0xFF7DD3FC.toInt())
+            setPadding(0, dp(10), 0, dp(20)) // ruang pantulan
+        } else tv(soberClockText(h), 21f, palette.accent, true).apply {
             setPadding(0, dp(10), 0, 0)
-            if (frozen) setShadowLayer(16f, 0f, 0f, 0xFF7DD3FC.toInt())
         }
         soberClocks.add(h to clock)
         c.addView(clock)
-        if (frozen) c.addView(tv("❄  ❄  ❄  ❄  ❄", 13f, 0xFFA5F3FC.toInt()).apply {
-            gravity = Gravity.CENTER
-        })
-        if (frozen) c.addView(tv(frozenLabel(h), 11f, 0xFFA5F3FC.toInt()))
+
+        if (frozen) {
+            val id = Locale("id", "ID")
+            val date = SimpleDateFormat("d MMM yyyy", id)
+            val real = System.currentTimeMillis() - h.soberStart
+            val realText = "%dh %dj %dm %dd".format(real / 86_400_000L,
+                real / 3_600_000L % 24, real / 60_000L % 60, real / 1000L % 60)
+            val info = StringBuilder()
+            if (h.checkinDay > 0L) info.append("jam berhenti di hitungan tengah malam (")
+                .append(date.format(Date(h.checkinDay + 86_400_000L)))
+                .append(" 00.00) · ")
+            info.append("waktu asli tetap jalan: $realText\n")
+                .append("centang [ ] di samping nama = cair, jam langsung lompat ke waktu asli")
+            if (h.checkinDay > 0L) info.append("\nterakhir check-in ")
+                .append(date.format(Date(h.checkinDay))).append(" 23.59")
+            info.append("\nlewat tengah malam belum check-in = denda lupa -20 poin")
+
+            val banner = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(9), dp(7), dp(9), dp(7))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0x333896D2)
+                    setStroke(dp(1), 0x997DD7F7.toInt())
+                }
+            }
+            banner.addView(tv("❄ beku — belum check-in · sisa " +
+                "${HabitStore.freezeDaysLeft(h)} hari sebelum gagal otomatis",
+                11.5f, iceText, true))
+            banner.addView(tv(info.toString(), 10.5f, iceMuted))
+            c.addView(banner)
+        }
 
         // --milestone
         val next = HabitStore.MILESTONES.firstOrNull { days < it.first }
