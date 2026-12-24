@@ -95,6 +95,16 @@ object AlarmScheduler {
         rescheduleNearest(context)
     }
 
+    /** TUTUP: diamkan bunyi, task tetap [ ], tanpa bunyi kedua. */
+    fun acknowledgeTutup(context: Context, task: TaskItem?) {
+        if (task != null) {
+            val rings = readSecondRings(context)
+            rings.remove(task.id)
+            writeSecondRings(context, rings)
+        }
+        rescheduleNearest(context)
+    }
+
     /** Trigger pengingat task, atau null kalau tidak perlu / sudah lewat. */
     fun triggerMillis(task: TaskItem, now: Long = System.currentTimeMillis()): Long? {
         if (task.isDone || task.wontDo || task.archived) return null

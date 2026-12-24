@@ -838,7 +838,7 @@ class TaskAdapter(
         } else h.repeatTv.visibility = View.GONE
 
         // Baris 4: jenis pengingat saja.
-        if (snoozed || item.constantReminder || item.reminderEnabled) {
+        if (snoozed || item.constantReminder || (item.reminderEnabled && item.timeHour >= 0)) {
             h.reminderTv.text = when {
                 snoozed -> "⏰ tunda hingga " +
                     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(item.snoozeUntilMillis))

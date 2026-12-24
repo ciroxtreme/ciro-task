@@ -3059,7 +3059,7 @@ class MainActivity : AppCompatActivity() {
 
             // 3) ⏰ pengingat: tunda (snooze) menang atas jenis pengingat.
             val snoozed = !t.isDone && t.snoozeUntilMillis > System.currentTimeMillis()
-            if (snoozed || t.constantReminder || t.reminderEnabled) {
+            if (snoozed || t.constantReminder || (t.reminderEnabled && t.timeHour >= 0)) {
                 metaRow(
                     when {
                         snoozed -> "⏰ tunda hingga " +

@@ -349,7 +349,21 @@ class AlarmActivity : AppCompatActivity() {
         }
         root.addView(btnStop)
 
-        root.addView(tv("SELESAI = tandai task tuntas · OKE = diamkan bunyi aja,\nkalau pengingat sebelum, bunyi lagi tepat waktu",
+        val btnClose = tv("[ ] TUTUP", 14f, palette.fgMuted, true,
+            center = true, topPad = 11, bottomPad = 11).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, dp(8), 0, 0) }
+            setOnClickListener {
+                if (task != null) AlarmScheduler.acknowledgeTutup(this@AlarmActivity, task)
+                else if (isTest) AlarmScheduler.rescheduleNearest(this@AlarmActivity)
+                stopAlarm(); finish()
+            }
+        }
+        TerminalTheme.applySharpBorder(btnClose, palette.surface, palette.border, dp(1))
+        root.addView(btnClose)
+
+        root.addView(tv("SELESAI = tandai task tuntas · OKE = diamkan bunyi aja,\nkalau pengingat sebelum, bunyi lagi tepat waktu · TUTUP = tutup popup, task tetap, tanpa reminder lagi",
             10.5f, palette.fgMuted, center = true, topPad = 12, bottomPad = 4))
     }
 
