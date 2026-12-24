@@ -337,7 +337,7 @@ class TaskAdapter(
         var bestDue = Long.MAX_VALUE
         rows.forEachIndexed { i, row ->
             if (row is TaskRow.Task) {
-                val due = dueMillis(row.item)
+                val due = if (row.item.archived) null else dueMillis(row.item)
                 if (due != null && due > now && due < bestDue) {
                     bestDue = due; bestPos = i
                 }
@@ -696,6 +696,7 @@ class TaskAdapter(
         h.rightActions.visibility = View.INVISIBLE
         TerminalTheme.applySharpBorder(h.card, palette.surface, palette.border, dp(ctx, 1))
 
+        h.checkTv.visibility = if (item.archived) View.GONE else View.VISIBLE
         h.checkTv.text = if (item.isDone) "[x]" else "[ ]"
         TerminalTheme.styleText(h.checkTv, if (item.isDone) palette.amber else palette.accent, 13f, true)
         h.checkTv.setOnClickListener { onToggleDone(item) }
@@ -832,7 +833,7 @@ class TaskAdapter(
 
         // Baris 3: jenis ulangi saja.
         if (item.repeatUnit != RepeatUnit.NONE || item.repeatBasis == com.ciro.alarm.data.RepeatBasis.SELECTED_DATE) {
-            h.repeatTv.text = "↻ ${repeatLabel(item)}"
+            h.repeatTv.text = if (item.archived) "↻" else "↻ ${repeatLabel(item)}"
             h.repeatTv.visibility = View.VISIBLE
             TerminalTheme.styleText(h.repeatTv, palette.accent, 10.5f, true)
         } else h.repeatTv.visibility = View.GONE
@@ -849,6 +850,14 @@ class TaskAdapter(
             h.reminderTv.visibility = View.VISIBLE
             TerminalTheme.styleText(h.reminderTv, palette.amber, 10.5f, true)
         } else h.reminderTv.visibility = View.GONE
+
+        // Arsip: jadwal dicoret + redup, border polos (nearest dikecualikan).
+        listOf(h.metaTv, h.repeatTv, h.reminderTv).forEach { tv ->
+            tv.paintFlags = if (item.archived)
+                tv.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            else tv.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+            tv.alpha = if (item.archived) 0.55f else 1f
+        }
 
         if (item.notes.isNotBlank()) {
             val s = SpannableString("// ${item.notes}")
