@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -27,6 +28,9 @@ object BackupManager {
     private const val VAULT_SECRET_KEY = "cirovault_secret_2026_ciro"
 
     const val PREF_AUTO = "backup_auto"
+    const val PREF_MODE = "backup_mode"
+    const val MODE_TELEGRAM = "telegram"
+    const val MODE_INTERNAL = "internal"
     const val PREF_LAST = "backup_last"
     const val PREF_LOG = "backup_log"
     const val PREF_RESTORE_LAST = "restore_last"
@@ -51,6 +55,13 @@ object BackupManager {
         if (!enabled) cancelPending()
     }
 
+    fun mode(context: Context): String =
+        prefs(context).getString(PREF_MODE, MODE_TELEGRAM) ?: MODE_TELEGRAM
+
+    fun setMode(context: Context, mode: String) {
+        prefs(context).edit().putString(PREF_MODE, mode).apply()
+    }
+
     /**
      * Backup otomatis setelah mutasi task. [action] "save" (task baru),
      * "edit", atau "delete". Diam saja kalau toggle Auto Backup OFF.
@@ -71,7 +82,7 @@ object BackupManager {
                 json = pendingJson; title = pendingTitle; act = pendingAction
                 pending = null; pendingJson = null
             }
-            if (json != null) upload(appContext, json, title, act, isManual = false)
+            if (json != null) send(appContext, json, title, act, isManual = false)
         }
         pending = runnable
         mainHandler.postDelayed(runnable, DEBOUNCE_MS)
@@ -82,8 +93,8 @@ object BackupManager {
     fun backupNow(context: Context, jsonBackup: String) {
         cancelPending()
         val appContext = context.applicationContext
-        toast(appContext, "☁️ Mengunggah cadangan ke Telegram...")
-        upload(appContext, jsonBackup, "Data Task", "manual", isManual = true)
+        toast(appContext, if (mode(appContext) == MODE_INTERNAL) "💾 Menyimpan cadangan ke penyimpanan internal..." else "☁️ Mengunggah cadangan ke Telegram...")
+        send(appContext, jsonBackup, "Data Task", "manual", isManual = true)
     }
 
 
@@ -115,6 +126,36 @@ object BackupManager {
         pending?.let { mainHandler.removeCallbacks(it) }
         pending = null
         pendingJson = null
+    }
+
+    private fun send(
+        context: Context, jsonBackup: String, itemTitle: String,
+        action: String, isManual: Boolean
+    ) {
+        if (mode(context) == MODE_INTERNAL) saveInternal(context, jsonBackup, itemTitle, action, isManual)
+        else upload(context, jsonBackup, itemTitle, action, isManual)
+    }
+
+    private fun saveInternal(
+        context: Context, jsonBackup: String, itemTitle: String,
+        action: String, isManual: Boolean
+    ) {
+        Thread {
+            var ok = false
+            var detail = ""
+            try {
+                val dir = File(context.getExternalFilesDir(null), "backup")
+                dir.mkdirs()
+                File(dir, "cirotask-backup.cirotask").writeText(jsonBackup, Charsets.UTF_8)
+                ok = true
+            } catch (e: Exception) {
+                detail = e.message ?: "gagal menulis file"
+            }
+            recordResult(context, action, itemTitle, ok, detail, internal = true)
+            if (isManual) {
+                toast(context, if (ok) "✅ Cadangan tersimpan di penyimpanan internal!" else "❌ Gagal simpan cadangan ($detail)")
+            }
+        }.start()
     }
 
     private fun upload(
@@ -152,7 +193,7 @@ object BackupManager {
             } catch (e: Exception) {
                 detail = e.message ?: "cek koneksi internet"
             }
-            recordResult(context, action, itemTitle, ok, detail)
+            recordResult(context, action, itemTitle, ok, detail, internal = false)
             if (isManual) {
                 toast(
                     context,
@@ -172,7 +213,8 @@ object BackupManager {
             .ifEmpty { "Data Task" }
 
     private fun recordResult(
-        context: Context, action: String, title: String, ok: Boolean, detail: String
+        context: Context, action: String, title: String, ok: Boolean, detail: String,
+        internal: Boolean
     ) {
         val now = System.currentTimeMillis()
         val jam = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
@@ -183,13 +225,14 @@ object BackupManager {
             "manual" -> "[MANUAL]"
             else -> "[EDIT]"
         }
-        val entry = "$jam $tag $title · ${if (ok) "TG ✓" else "TG ✗ ($detail)"}"
+        val mark = if (internal) "INT" else "TG"
+        val entry = "$jam $tag $title · ${if (ok) "$mark ✓" else "$mark ✗ ($detail)"}"
         val prefs = prefs(context)
         val oldLog = prefs.getString(PREF_LOG, "") ?: ""
         val log = (listOf(entry) + oldLog.lines().filter { it.isNotBlank() })
             .take(MAX_LOG).joinToString("\n")
         prefs.edit()
-            .putString(PREF_LAST, "$tanggal · ${if (ok) "terkirim ke Telegram" else "gagal ($detail)"}")
+            .putString(PREF_LAST, "$tanggal · ${if (ok) (if (internal) "tersimpan di penyimpanan internal" else "terkirim ke Telegram") else "gagal ($detail)"}")
             .putString(PREF_LOG, log)
             .apply()
     }

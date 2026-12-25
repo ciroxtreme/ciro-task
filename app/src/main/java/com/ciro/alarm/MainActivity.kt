@@ -4707,13 +4707,47 @@ class MainActivity : AppCompatActivity() {
         suaraBody.addView(soundBox)
 
         // ----- BACKUP --TELEGRAM -----
-        val backupBody = collapsibleSection(box, "backup", "backup --telegram", "auto")
+        val backupBody = collapsibleSection(box, "backup", "backup --2-mode", "auto")
         val backupBox = setBox()
         backupBox.addView(nsHint(
             "tiap task di-edit, disimpan, atau dihapus, cadangan (task + kategori + " +
-                "pengaturan) langsung terkirim otomatis ke Telegram. mirip CiroDisiplin, " +
-                "tapi cuma Telegram — tidak ke Drive."
+                "pengaturan) langsung dibuat otomatis ke mode terpilih: Telegram " +
+                "atau penyimpanan internal HP."
         ).apply { setPadding(0, 0, 0, dp(4)) })
+        var backupMode = BackupManager.mode(this)
+        val modeRows = mutableListOf<Pair<String, TextView>>()
+        fun restyleModeRows() {
+            for ((mode, tv) in modeRows) {
+                val active = mode == backupMode
+                tv.text = (if (active) "[x] " else "[ ] ") +
+                    (if (mode == BackupManager.MODE_TELEGRAM) "Telegram" else "Penyimpanan internal") +
+                    (if (active) "  DIPAKAI" else "")
+                TerminalTheme.styleText(tv, if (active) palette.accent else palette.fg, 12.2f, active)
+            }
+        }
+        for (mode in listOf(BackupManager.MODE_TELEGRAM, BackupManager.MODE_INTERNAL)) {
+            val tv = TextView(this).apply {
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, dp(3), 0, dp(3)) }
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = dp(4).toFloat()
+                    setColor(palette.surfaceAlt)
+                    setStroke(dp(1), palette.border, dp(4).toFloat(), dp(3).toFloat())
+                }
+                setOnClickListener {
+                    backupMode = mode
+                    BackupManager.setMode(this@MainActivity, mode)
+                    restyleModeRows()
+                    toastInfo("Mode backup: " + if (mode == BackupManager.MODE_TELEGRAM) "Telegram" else "Penyimpanan internal")
+                }
+            }
+            modeRows.add(mode to tv)
+            backupBox.addView(tv)
+        }
+        restyleModeRows()
         var backupAuto = BackupManager.isAutoEnabled(this)
         val backupSwitch = TextView(this).apply {
             gravity = Gravity.CENTER
@@ -4790,7 +4824,7 @@ class MainActivity : AppCompatActivity() {
         }.apply { (layoutParams as LinearLayout.LayoutParams).setMargins(0, dp(8), 0, 0) })
         backupBox.addView(nsLabel("Restore Backup"))
         backupBox.addView(nsHint(
-            "pilih file .cirotask / .json dari chat Telegram. task (termasuk " +
+            "pilih file .cirotask / .json dari chat Telegram atau penyimpanan internal. task (termasuk " +
                 "selesai/belum + centang subtask), kategori, dan pengaturan " +
                 "sekarang ditimpa isi file — ada konfirmasi dulu sebelum jalan."
         ).apply { setPadding(0, 0, 0, dp(4)) })
